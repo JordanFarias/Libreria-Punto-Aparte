@@ -1,10 +1,17 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("usuarios/", include("apps.usuarios.urls")),
+    path("inventario/", include("apps.inventario.urls")),
+    path("ventas/", include("apps.ventas.urls")),
+    path("clientes/", include("apps.clientes.urls")),
+    path("pantalla/", include("apps.pantalla.urls")),
+    path("reportes/", include("apps.reportes.urls")),
+    path("auditoria/", include("apps.auditoria.urls")),
 ]
 
 if settings.DEBUG:
