@@ -1,0 +1,24 @@
+{% if user.is_authenticated %}
+<header class="navbar">
+  <a class="navbar-marca" href="{% url 'usuarios:inicio' %}">📚 Punto Aparte</a>
+
+  <nav class="navbar-links">
+    <a href="/ventas/">Vender</a>
+    <a href="/inventario/">Inventario</a>
+    {% if user.es_admin %}
+      <a href="/reportes/">Reportes</a>
+      <a href="/auditoria/">Auditoría</a>
+      <a href="/usuarios/gestion/">Usuarios</a>
+    {% endif %}
+  </nav>
+
+  <div class="navbar-usuario">
+    <span class="navbar-nombre">{{ user.first_name|default:user.username }}</span>
+    <span class="badge badge-{{ user.rol }}">{{ user.get_rol_display }}</span>
+    <form method="post" action="{% url 'usuarios:logout' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-secundario btn-chico">Salir</button>
+    </form>
+  </div>
+</header>
+{% endif %} 
