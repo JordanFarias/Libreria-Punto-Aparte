@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Iniciar sesión · Punto Aparte{% endblock %}
+{% block body_class %}login-pagina{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/usuarios.css' %}">{% endblock %}
+{% block navbar %}{% endblock %}
+
+{% block contenido %}
+<section class="login-caja">
+  <h1>📚 Punto Aparte</h1>
+  <p class="texto-suave">Ingresa con tu usuario para comenzar el turno.</p>
+
+  {% if form.errors %}
+    <div class="mensaje mensaje-error">Usuario o contraseña incorrectos.</div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="campo">
+      <label for="{{ form.username.id_for_label }}">Usuario</label>
+      {{ form.username }}
+    </div>
+    <div class="campo">
+      <label for="{{ form.password.id_for_label }}">Contraseña</label>
+      {{ form.password }}
+    </div>
+    <button type="submit" class="btn btn-primario btn-bloque">Entrar</button>
+  </form>
+</section>
+{% endblock %}

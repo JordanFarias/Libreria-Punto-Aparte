@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Inicio · Punto Aparte{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/usuarios.css' %}">{% endblock %}
+
+{% block contenido %}
+<h1>Hola, {{ user.first_name|default:user.username }}</h1>
+<p class="texto-suave">Elige qué quieres hacer.</p>
+
+<div class="inicio-grid">
+  <a class="tarjeta-modulo tarjeta-principal" href="/ventas/">
+    <span class="tarjeta-titulo">Vender</span>
+    <span class="tarjeta-desc">Abrir la caja</span>
+  </a>
+  <a class="tarjeta-modulo" href="/inventario/">
+    <span class="tarjeta-titulo">Inventario</span>
+    <span class="tarjeta-desc">Buscar productos y revisar stock</span>
+  </a>
+
+  {% if user.es_admin %}
+    <a class="tarjeta-modulo" href="/reportes/">
+      <span class="tarjeta-titulo">Reportes</span>
+      <span class="tarjeta-desc">Ventas y cierre de caja</span>
+    </a>
+    <a class="tarjeta-modulo" href="/usuarios/gestion/">
+      <span class="tarjeta-titulo">Usuarios</span>
+      <span class="tarjeta-desc">Crear y administrar vendedores</span>
+    </a>
+    <a class="tarjeta-modulo" href="/auditoria/">
+      <span class="tarjeta-titulo">Auditoría</span>
+      <span class="tarjeta-desc">Quién hizo qué y cuándo</span>
+    </a>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Sin permiso · Punto Aparte{% endblock %}
+{% block contenido %}
+<section class="pagina-error">
+  <h1>No tienes permiso para entrar aquí</h1>
+  <p class="texto-suave">Esta sección es solo para administradores.</p>
+  <a class="btn btn-primario" href="{% url 'usuarios:inicio' %}">Volver al inicio</a>
+</section>
+{% endblock %}

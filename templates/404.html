@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}No encontrado · Punto Aparte{% endblock %}
+{% block contenido %}
+<section class="pagina-error">
+  <h1>Página no encontrada</h1>
+  <p class="texto-suave">La dirección no existe o fue movida.</p>
+  <a class="btn btn-primario" href="{% url 'usuarios:inicio' %}">Volver al inicio</a>
+</section>
+{% endblock %}
