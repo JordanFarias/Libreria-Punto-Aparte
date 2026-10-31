@@ -1,0 +1,32 @@
+.pos { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.25rem; align-items: start; }
+@media (max-width: 900px) { .pos { grid-template-columns: 1fr; } }
+
+.pos-etiqueta { display: block; font-size: .85rem; margin-bottom: .25rem; }
+.pos-buscador { position: relative; margin-bottom: .75rem; }
+.pos-buscador input { width: 100%; box-sizing: border-box; padding: .65rem .75rem; font-size: 1.05rem; }
+
+.pos-sugerencias { position: absolute; z-index: 10; left: 0; right: 0; margin: 0; padding: 0; list-style: none;
+    background: #fff; border: 1px solid #bbb; max-height: 16rem; overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+.pos-sugerencias li { padding: .5rem .75rem; cursor: pointer; display: flex; flex-direction: column; }
+.pos-sugerencias li.activa, .pos-sugerencias li:hover { background: #e8f0fe; }
+
+.pos-error { margin-bottom: .75rem; padding: .6rem .8rem; background: #fdecea; color: #8a1c13; border: 1px solid #f1aeb5; }
+
+.pos-tabla { width: 100%; border-collapse: collapse; }
+.pos-tabla th, .pos-tabla td { padding: .5rem .6rem; border-bottom: 1px solid #ddd; text-align: left; vertical-align: middle; }
+.pos-tabla .pos-num { text-align: right; white-space: nowrap; }
+.pos-nombre { display: block; }
+.pos-sku { display: block; color: #666; }
+.pos-vacio td { text-align: center; color: #777; padding: 1.5rem; }
+.pos-seleccionada { background: #f2f7ff; }
+.pos-cantidad { width: 5rem; text-align: right; padding: .3rem; }
+.pos-quitar { border: 0; background: transparent; color: #8a1c13; font-size: 1.1rem; cursor: pointer; }
+.pos-solo-lector { position: absolute; left: -9999px; }
+
+.pos-resumen { border: 1px solid #ccc; padding: 1rem; background: #fafafa; }
+.pos-resumen dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem .75rem; margin: 0 0 .75rem; align-items: center; }
+.pos-resumen dt, .pos-resumen dd { margin: 0; }
+.pos-resumen dd { text-align: right; }
+.pos-resumen dt input { width: 5rem; margin-left: .4rem; }
+.pos-total-et, .pos-total { font-size: 1.3rem; font-weight: 700; }
+.pos-aviso { font-size: .85rem; color: #555; margin: .5rem 0 0; }
