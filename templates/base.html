@@ -8,8 +8,8 @@
   <link rel="stylesheet" href="{% static 'css/base.css' %}">
   {% block extra_css %}{% endblock %}
 </head>
-<body>
-  {% block navbar %}{% endblock %}
+<body class="{% block body_class %}{% endblock %}">
+  {% block navbar %}{% include "componentes/navbar.html" %}{% endblock %}
 
   {% if messages %}
     <div class="mensajes">

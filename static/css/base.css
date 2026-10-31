@@ -1,0 +1,104 @@
+:root {
+  --color-tinta: #1f2a44;
+  --color-tinta-claro: #2f3f66;
+  --color-acento: #e8a33d;
+  --color-fondo: #f6f3ee;
+  --color-superficie: #ffffff;
+  --color-texto: #1b1b1b;
+  --color-texto-suave: #5b6070;
+  --color-borde: #d9d4c9;
+  --color-ok: #1e7b45;
+  --color-error: #b3261e;
+  --color-aviso: #8a5a00;
+  --radio: 10px;
+  --sombra: 0 2px 8px rgba(31, 42, 68, 0.12);
+  --alto-toque: 48px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { font-size: 18px; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  line-height: 1.45;
+}
+
+main { max-width: 1200px; margin: 0 auto; padding: 1.5rem 1rem; }
+h1 { font-size: 1.6rem; margin: 0 0 1rem; color: var(--color-tinta); }
+a { color: var(--color-tinta-claro); }
+.texto-suave { color: var(--color-texto-suave); }
+
+/* ---------- Navbar ---------- */
+.navbar {
+  display: flex; align-items: center; gap: 1.5rem;
+  padding: 0.6rem 1rem; background: var(--color-tinta); color: #fff;
+}
+.navbar-marca { color: var(--color-acento); font-weight: 700; font-size: 1.15rem; text-decoration: none; }
+.navbar-links { display: flex; gap: 0.25rem; flex: 1; flex-wrap: wrap; }
+.navbar-links a {
+  color: #fff; text-decoration: none; padding: 0.6rem 0.9rem; border-radius: var(--radio);
+}
+.navbar-links a:hover { background: var(--color-tinta-claro); }
+.navbar-usuario { display: flex; align-items: center; gap: 0.75rem; }
+.navbar-usuario form { margin: 0; }
+.navbar .btn-secundario { color: #fff; border-color: #fff; }
+
+/* ---------- Botones (áreas táctiles grandes) ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: var(--alto-toque); padding: 0 1.25rem;
+  border: 2px solid transparent; border-radius: var(--radio);
+  font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+}
+.btn-primario { background: var(--color-tinta); color: #fff; }
+.btn-primario:hover { background: var(--color-tinta-claro); }
+.btn-acento { background: var(--color-acento); color: #1b1b1b; }
+.btn-secundario { background: transparent; color: var(--color-tinta); border-color: var(--color-tinta); }
+.btn-peligro { background: var(--color-error); color: #fff; }
+.btn-chico { min-height: 36px; padding: 0 0.8rem; font-size: 0.9rem; }
+.btn-bloque { width: 100%; }
+.btn:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid var(--color-acento); outline-offset: 2px;
+}
+
+/* ---------- Formularios ---------- */
+.campo { margin-bottom: 1rem; }
+.campo label { display: block; font-weight: 600; margin-bottom: 0.3rem; }
+.campo input, .campo select, .campo textarea {
+  width: 100%; min-height: var(--alto-toque); padding: 0 0.8rem;
+  border: 2px solid var(--color-borde); border-radius: var(--radio);
+  font: inherit; background: #fff; color: var(--color-texto);
+}
+.campo .error { color: var(--color-error); font-size: 0.9rem; margin-top: 0.25rem; }
+
+/* ---------- Mensajes de Django ---------- */
+.mensajes { max-width: 1200px; margin: 1rem auto 0; padding: 0 1rem; }
+.mensaje {
+  padding: 0.8rem 1rem; border-radius: var(--radio); margin-bottom: 0.5rem;
+  border-left: 6px solid var(--color-tinta); background: #e9edf7;
+}
+.mensaje-success { border-color: var(--color-ok); background: #e3f4ea; }
+.mensaje-error { border-color: var(--color-error); background: #fbe7e5; }
+.mensaje-warning { border-color: var(--color-aviso); background: #fff3d6; }
+
+/* ---------- Tarjetas, tablas, badges ---------- */
+.tarjeta {
+  background: var(--color-superficie); border-radius: var(--radio);
+  box-shadow: var(--sombra); padding: 1.25rem;
+}
+table { width: 100%; border-collapse: collapse; background: var(--color-superficie); }
+th, td { padding: 0.7rem 0.9rem; text-align: left; border-bottom: 1px solid var(--color-borde); }
+th { background: var(--color-tinta); color: #fff; }
+.badge {
+  display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px;
+  font-size: 0.8rem; font-weight: 700; background: var(--color-acento); color: #1b1b1b;
+}
+.badge-vendedor { background: #cfe3ff; }
+
+/* ---------- Páginas de error ---------- */
+.pagina-error { text-align: center; padding: 3rem 1rem; }
+.pagina-error h1 { font-size: 2rem; }
