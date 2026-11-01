@@ -1,13 +1,7 @@
 {% comment %}
 Componente de Estado Vacío (Empty State) reutilizable.
 Uso:
-  {% include "componentes/estado_vacio.html" with
-      titulo="No hay productos registrados"
-      mensaje="Agrega productos desde el administrador para comenzar."
-      icono="inventario"
-      accion_url="/admin/inventario/producto/add/"
-      accion_texto="+ Agregar primer producto"
-  %}
+  {% include "componentes/estado_vacio.html" with titulo="No hay productos" mensaje="Agrega productos desde admin." icono="inventario" accion_url="/admin/inventario/producto/add/" accion_texto="+ Agregar producto" %}
 {% endcomment %}
 <div class="estado-vacio">
   <div class="estado-vacio-icono">

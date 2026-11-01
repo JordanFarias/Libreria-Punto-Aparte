@@ -22,8 +22,9 @@
 <div class="tarjeta" style="margin-bottom: 1.5rem;">
   <form method="get" class="barra-filtros">
     <!-- Filtro por Tipo de Evento -->
-    <div class="campo" style="margin-bottom: 0; min-width: 170px;">
-      <select name="tipo" onchange="this.form.submit()">
+    <div class="campo">
+      <label for="filtro-tipo" class="campo-etiqueta">Tipo de evento</label>
+      <select id="filtro-tipo" name="tipo" onchange="this.form.submit()">
         <option value="">Todos los eventos</option>
         {% for t in tipos_disponibles %}
           <option value="{{ t }}" {% if filtro_tipo == t %}selected{% endif %}>{{ t }}</option>
@@ -35,16 +36,19 @@
     </div>
 
     <!-- Filtro por Usuario -->
-    <div class="campo" style="margin-bottom: 0; min-width: 160px; flex: 1;">
-      <input type="text" name="usuario" value="{{ filtro_usuario }}" placeholder="Buscar por usuario...">
+    <div class="campo">
+      <label for="filtro-usuario" class="campo-etiqueta">Usuario</label>
+      <input id="filtro-usuario" type="text" name="usuario" value="{{ filtro_usuario }}" placeholder="Buscar por usuario...">
     </div>
 
     <!-- Rango de Fechas -->
-    <div class="campo" style="margin-bottom: 0;">
-      <input type="date" name="fecha_desde" value="{{ fecha_desde }}" title="Fecha desde">
+    <div class="campo">
+      <label for="filtro-desde" class="campo-etiqueta">Desde</label>
+      <input id="filtro-desde" type="date" name="fecha_desde" value="{{ fecha_desde }}">
     </div>
-    <div class="campo" style="margin-bottom: 0;">
-      <input type="date" name="fecha_hasta" value="{{ fecha_hasta }}" title="Fecha hasta">
+    <div class="campo">
+      <label for="filtro-hasta" class="campo-etiqueta">Hasta</label>
+      <input id="filtro-hasta" type="date" name="fecha_hasta" value="{{ fecha_hasta }}">
     </div>
 
     <!-- Botones de Acción -->
@@ -118,11 +122,7 @@
       {% empty %}
       <tr>
         <td colspan="5">
-          {% include "componentes/estado_vacio.html" with
-              titulo="No se encontraron eventos de auditoría"
-              mensaje="No hay registros que coincidan con los filtros aplicados o MongoDB se encuentra vacío."
-              icono="auditoria"
-          %}
+          {% include "componentes/estado_vacio.html" with titulo="No se encontraron eventos de auditoría" mensaje="No hay registros que coincidan con los filtros aplicados o MongoDB se encuentra vacío." icono="auditoria" %}
         </td>
       </tr>
       {% endfor %}

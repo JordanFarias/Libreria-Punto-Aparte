@@ -2,19 +2,9 @@
 Componente de Modal de Confirmación accesible.
 Uso:
   Botón disparador:
-    <button type="button" class="btn btn-peligro btn-chico" data-abrir-modal="modal-desactivar-{{ u.id }}">
-      Desactivar
-    </button>
+    <button type="button" class="btn btn-peligro btn-chico" data-abrir-modal="modal-desactivar-1">Desactivar</button>
   Inclusión:
-    {% include "componentes/modal_confirmacion.html" with
-        modal_id="modal-desactivar-"|add:u.id
-        titulo="¿Desactivar usuario?"
-        mensaje="El usuario ya no podrá iniciar sesión en la caja ni en administración."
-        form_action="/usuarios/desactivar/"
-        form_extra_input="<input type='hidden' name='usuario_id' value='"|add:u.id|add:"'>"
-        btn_confirmar_texto="Sí, desactivar"
-        btn_confirmar_clase="btn-peligro"
-    %}
+    {% include "componentes/modal_confirmacion.html" with modal_id="modal-desactivar-1" titulo="¿Desactivar?" mensaje="No podrá acceder." form_action="/usuarios/desactivar/" btn_confirmar_texto="Sí, desactivar" btn_confirmar_clase="btn-peligro" %}
 {% endcomment %}
 <div class="modal-telon" id="{{ modal_id|default:'modal-confirmacion' }}" hidden role="dialog" aria-modal="true" aria-labelledby="{{ modal_id }}-titulo">
   <div class="modal">

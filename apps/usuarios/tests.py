@@ -106,3 +106,47 @@ def test_inicio_vendedor_muestra_el_panel_de_cajero(client, vendedor):
     assert "usuarios/cajero_dashboard.html" in _plantillas(r)
     assert "Auditoría" not in r.content.decode()
     assert "Abrir Punto de Venta" in r.content.decode()
+
+
+def test_sin_etiquetas_django_literales_en_html(client, admin, vendedor):
+    """
+    Verifica que ninguna de las vistas principales (/auditoria/, /inventario/,
+    inicio de admin e inicio de cajero) contenga etiquetas {% o {{ literales sin procesar.
+    """
+    # 1. Inicio admin
+    client.force_login(admin)
+    r_admin = client.get(reverse("usuarios:inicio"))
+    assert r_admin.status_code == 200
+    html_admin = r_admin.content.decode()
+    assert "{%" not in html_admin, "Se encontró '{%' literal en el inicio de admin"
+    assert "{{" not in html_admin, "Se encontró '{{' literal en el inicio de admin"
+
+    # 2. Inicio cajero
+    client.force_login(vendedor)
+    r_vendedor = client.get(reverse("usuarios:inicio"))
+    assert r_vendedor.status_code == 200
+    html_vendedor = r_vendedor.content.decode()
+    assert "{%" not in html_vendedor, "Se encontró '{%' literal en el inicio de cajero"
+    assert "{{" not in html_vendedor, "Se encontró '{{' literal en el inicio de cajero"
+
+    # 3. Inventario (vendedor)
+    r_inv_vend = client.get(reverse("inventario:inicio"))
+    assert r_inv_vend.status_code == 200
+    html_inv_vend = r_inv_vend.content.decode()
+    assert "{%" not in html_inv_vend, "Se encontró '{%' literal en /inventario/ (vendedor)"
+    assert "{{" not in html_inv_vend, "Se encontró '{{' literal en /inventario/ (vendedor)"
+
+    # 4. Inventario (admin)
+    client.force_login(admin)
+    r_inv_admin = client.get(reverse("inventario:inicio"))
+    assert r_inv_admin.status_code == 200
+    html_inv_admin = r_inv_admin.content.decode()
+    assert "{%" not in html_inv_admin, "Se encontró '{%' literal en /inventario/ (admin)"
+    assert "{{" not in html_inv_admin, "Se encontró '{{' literal en /inventario/ (admin)"
+
+    # 5. Auditoría (admin)
+    r_audit = client.get(reverse("auditoria:inicio"))
+    assert r_audit.status_code == 200
+    html_audit = r_audit.content.decode()
+    assert "{%" not in html_audit, "Se encontró '{%' literal en /auditoria/"
+    assert "{{" not in html_audit, "Se encontró '{{' literal en /auditoria/"

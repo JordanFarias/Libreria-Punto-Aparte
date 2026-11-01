@@ -333,14 +333,37 @@ td.acciones { text-align: right; white-space: nowrap; }
 /* ---------- Barra de Filtros ---------- */
 .barra-filtros {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  align-items: flex-end;
+  gap: 0.85rem;
   flex-wrap: wrap;
   margin-bottom: 1.25rem;
 }
-.barra-filtros .campo { margin-bottom: 0; }
-.barra-filtros-buscar { flex: 1; min-width: 240px; }
-.barra-filtros-acciones { display: flex; align-items: center; gap: 0.5rem; }
+.barra-filtros .campo {
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1 1 180px;
+  min-width: 140px;
+}
+.barra-filtros .campo label,
+.barra-filtros .campo-etiqueta {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--texto-suave);
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+.barra-filtros-buscar {
+  flex: 2 1 240px;
+}
+.barra-filtros-acciones {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 1px;
+  flex: 0 0 auto;
+}
 
 /* ---------- Formulario en Tarjeta ---------- */
 .tarjeta-formulario {
@@ -459,4 +482,7 @@ td.acciones { text-align: right; white-space: nowrap; }
   .topbar { position: static; padding: 0.75rem 1rem; flex-wrap: wrap; }
   main { padding: 1.25rem 1rem; }
   .tarjeta-centrada { padding: 2rem 1.5rem 1.5rem; }
+  .barra-filtros { flex-direction: column; align-items: stretch; }
+  .barra-filtros .campo { width: 100%; min-width: 100%; }
+  .barra-filtros-acciones { justify-content: flex-start; margin-top: 0.25rem; }
 }

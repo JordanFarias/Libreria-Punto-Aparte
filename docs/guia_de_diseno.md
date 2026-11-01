@@ -208,16 +208,43 @@ Para listas de productos, usuarios, auditoría o reportes:
 </div>
 ```
 
-### 3.5 Barra de Búsqueda y Filtros
+### 3.5 Barra de Búsqueda y Filtros Responsiva
+La clase `.barra-filtros` organiza los controles en una sola fila fluida (`flex` con `align-items: flex-end`) donde inputs, selects y botones de acción quedan alineados en la parte inferior. En pantallas de 900px o menos, pasa automáticamente a una columna:
+
 ```html
 <div class="tarjeta" style="margin-bottom: 1.5rem;">
   <form method="get" class="barra-filtros">
-    <div class="campo barra-filtros-buscar">
-      <input type="text" name="q" value="{{ query }}" placeholder="Buscar por nombre, código o SKU..." autofocus>
+    <!-- Select con etiqueta arriba -->
+    <div class="campo">
+      <label for="filtro-tipo" class="campo-etiqueta">Tipo de evento</label>
+      <select id="filtro-tipo" name="tipo">
+        <option value="">Todos los eventos</option>
+        <option value="login">Login</option>
+        <option value="venta">Venta</option>
+      </select>
     </div>
+
+    <!-- Input de búsqueda con etiqueta -->
+    <div class="campo barra-filtros-buscar">
+      <label for="filtro-q" class="campo-etiqueta">Búsqueda rápida</label>
+      <input id="filtro-q" type="text" name="q" value="{{ query }}" placeholder="Buscar por usuario o SKU...">
+    </div>
+
+    <!-- Campos de fecha -->
+    <div class="campo">
+      <label for="filtro-desde" class="campo-etiqueta">Desde</label>
+      <input id="filtro-desde" type="date" name="fecha_desde" value="{{ fecha_desde }}">
+    </div>
+
+    <div class="campo">
+      <label for="filtro-hasta" class="campo-etiqueta">Hasta</label>
+      <input id="filtro-hasta" type="date" name="fecha_hasta" value="{{ fecha_hasta }}">
+    </div>
+
+    <!-- Botones de Acción alineados en la base -->
     <div class="barra-filtros-acciones">
-      <button type="submit" class="btn btn-primario btn-chico">Buscar</button>
-      {% if query %}
+      <button type="submit" class="btn btn-primario btn-chico">Filtrar</button>
+      {% if query or fecha_desde or fecha_hasta %}
         <a href="?" class="btn btn-secundario btn-chico">Limpiar</a>
       {% endif %}
     </div>
@@ -226,27 +253,31 @@ Para listas de productos, usuarios, auditoría o reportes:
 ```
 
 ### 3.6 Paginación Reutilizable (`templates/componentes/paginacion.html`)
-Se incluye directamente debajo de cualquier tabla paginada:
+Se incluye directamente debajo de cualquier tabla paginada (siempre en una sola línea):
 
 ```html
 {% include "componentes/paginacion.html" with page_obj=page_obj query=query %}
 ```
 
 ### 3.7 Estado Vacío (`templates/componentes/estado_vacio.html`)
-Ideal para tablas sin resultados o búsquedas vacías:
+Ideal para tablas sin resultados o búsquedas vacías (siempre en una sola línea):
 
 ```html
-{% include "componentes/estado_vacio.html" with
-    titulo="No se encontraron ventas"
-    mensaje="Aún no se han registrado transacciones en este turno."
-    icono="caja"
-    accion_url="/ventas/"
-    accion_texto="Abrir Punto de Venta"
-%}
+{% include "componentes/estado_vacio.html" with titulo="No se encontraron ventas" mensaje="Aún no se han registrado transacciones en este turno." icono="caja" accion_url="/ventas/" accion_texto="Abrir Punto de Venta" %}
 ```
 
 ### 3.8 Modal de Confirmación Accesible (`templates/componentes/modal_confirmacion.html`)
 Funciona con JavaScript nativo sin dependencias ni jQuery:
+
+```html
+<!-- 1. Botón que abre el modal -->
+<button type="button" class="btn btn-peligro btn-chico" data-abrir-modal="modal-anular-{{ venta.id }}">
+  Anular venta
+</button>
+
+<!-- 2. Modal de confirmación (siempre en una sola línea) -->
+{% include "componentes/modal_confirmacion.html" with modal_id="modal-anular-"|add:venta.id titulo="¿Confirmar anulación?" mensaje="Esta operación no se puede revertir." form_action="/ventas/anular/" btn_confirmar_texto="Sí, anular" btn_confirmar_clase="btn-peligro" %}
+```
 
 ```html
 <!-- 1. Botón que abre el modal -->

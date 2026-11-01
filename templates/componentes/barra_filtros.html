@@ -1,12 +1,7 @@
 {% comment %}
 Componente contenedor de Barra de Filtros y Búsqueda.
 Uso:
-  {% include "componentes/barra_filtros.html" with
-      placeholder="Buscar por nombre, SKU o código..."
-      query_value=query
-      url_limpiar=url_limpiar
-      mostrar_limpiar=query
-  %}
+  {% include "componentes/barra_filtros.html" with placeholder="Buscar..." query_value=query url_limpiar=url_limpiar mostrar_limpiar=query %}
 {% endcomment %}
 <form method="get" action="" class="barra-filtros">
   <div class="campo barra-filtros-buscar">
