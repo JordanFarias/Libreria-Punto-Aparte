@@ -1,4 +1,5 @@
 import time
+from unittest.mock import patch
 
 import pytest
 from django.core.exceptions import PermissionDenied
@@ -150,3 +151,250 @@ def test_sin_etiquetas_django_literales_en_html(client, admin, vendedor):
     html_audit = r_audit.content.decode()
     assert "{%" not in html_audit, "Se encontró '{%' literal en /auditoria/"
     assert "{{" not in html_audit, "Se encontró '{{' literal en /auditoria/"
+
+# ==========================================================
+# Gesti�n de Usuarios (exclusivo administrador)
+# ==========================================================
+
+
+CLAVE = "Fuerte2026#"
+
+
+@pytest.fixture
+def otro_admin(db):
+    return Usuario.objects.create_user("admin2", password=CLAVE, rol="admin")
+
+
+def test_gestion_requiere_sesion(client):
+    r = client.get(reverse("usuarios:gestion"))
+    assert r.status_code == 302
+    assert r.url.startswith(reverse("usuarios:login"))
+
+
+def test_gestion_rechaza_al_vendedor(client, vendedor):
+    client.force_login(vendedor)
+    assert client.get(reverse("usuarios:gestion")).status_code == 403
+    assert client.get(reverse("usuarios:gestion_crear")).status_code == 403
+
+
+def test_gestion_muestra_y_filtra(client, admin, vendedor):
+    client.force_login(admin)
+    assert client.get(reverse("usuarios:gestion")).status_code == 200
+
+    r = client.get(reverse("usuarios:gestion"), {"q": "vendedor1"})
+    assert vendedor.username in r.content.decode()
+
+    r_rol = client.get(reverse("usuarios:gestion"), {"rol": "admin"})
+    assert "vendedor1" not in r_rol.content.decode()
+
+    r_estado = client.get(reverse("usuarios:gestion"), {"estado": "inactivo"})
+    assert no_hay_usuarios(r_estado)
+
+
+def no_hay_usuarios(respuesta):
+    return "Sin usuarios" in respuesta.content.decode()
+
+
+def test_crear_usuario_por_admin(client, admin):
+    client.force_login(admin)
+    datos = {
+        "username": "caja.dos",
+        "first_name": "Caixa",
+        "last_name": "Dos",
+        "rol": "vendedor",
+        "password": CLAVE,
+        "confirmar_password": CLAVE,
+    }
+    r = client.post(reverse("usuarios:gestion_crear"), datos)
+    assert r.status_code == 302
+    nuevo = Usuario.objects.get(username="caja.dos")
+    assert nuevo.rol == "vendedor"
+    assert nuevo.check_password(CLAVE)
+
+
+def test_crear_usuario_username_duplicado(client, admin, vendedor):
+    client.force_login(admin)
+    r = client.post(
+        reverse("usuarios:gestion_crear"),
+        {
+            "username": vendedor.username.upper(),
+            "first_name": "A",
+            "last_name": "B",
+            "rol": "vendedor",
+            "password": CLAVE,
+            "confirmar_password": CLAVE,
+        },
+    )
+    assert r.status_code == 200
+    assert "username" in r.context["form"].errors
+    assert not Usuario.objects.filter(username="caja.dos").exists()
+
+
+def test_crear_usuario_password_debil_rechazada(client, admin):
+    client.force_login(admin)
+    r = client.post(
+        reverse("usuarios:gestion_crear"),
+        {
+            "username": "debil",
+            "first_name": "A",
+            "last_name": "B",
+            "rol": "vendedor",
+            "password": "1234",
+            "confirmar_password": "1234",
+        },
+    )
+    assert r.status_code == 200
+    assert "password" in r.context["form"].errors
+    assert not Usuario.objects.filter(username="debil").exists()
+
+
+def test_editar_datos_normales(client, admin, vendedor):
+    client.force_login(admin)
+    r = client.post(
+        reverse("usuarios:gestion_editar", args=[vendedor.pk]),
+        {
+            "first_name": "Nuevo",
+            "last_name": "Nombre",
+            "rol": "vendedor",
+            "is_active": "on",
+        },
+    )
+    assert r.status_code == 302
+    vendedor.refresh_from_db()
+    assert vendedor.first_name == "Nuevo"
+
+
+def test_admin_no_puede_desactivarse(client, admin):
+    client.force_login(admin)
+    r = client.post(
+        reverse("usuarios:gestion_editar", args=[admin.pk]),
+        {"first_name": admin.first_name, "last_name": admin.last_name, "rol": "admin"},
+    )
+    assert r.status_code == 200
+    assert "is_active" in r.context["form"].errors
+
+
+def test_admin_no_puede_degradarse(client, admin):
+    client.force_login(admin)
+    r = client.post(
+        reverse("usuarios:gestion_editar", args=[admin.pk]),
+        {
+            "first_name": admin.first_name,
+            "last_name": admin.last_name,
+            "rol": "vendedor",
+            "is_active": "on",
+        },
+    )
+    assert r.status_code == 200
+    assert "rol" in r.context["form"].errors
+
+
+def test_otro_admin_puede_degradar_un_segundo_admin(client, admin, otro_admin):
+    """Con dos admins, degradar uno es válido porque queda otro activo."""
+    client.force_login(otro_admin)
+    r = client.post(
+        reverse("usuarios:gestion_editar", args=[admin.pk]),
+        {"first_name": admin.first_name, "last_name": admin.last_name, "rol": "vendedor"},
+    )
+    assert r.status_code == 302
+    admin.refresh_from_db()
+    assert admin.rol == Usuario.Rol.VENDEDOR
+    assert otro_admin.rol == Usuario.Rol.ADMIN
+
+
+def test_toggle_desactiva_vendedor(client, admin, vendedor):
+    client.force_login(admin)
+    r = client.post(reverse("usuarios:gestion_toggle_activo", args=[vendedor.pk]))
+    assert r.status_code == 302
+    vendedor.refresh_from_db()
+    assert not vendedor.is_active
+
+
+def test_toggle_no_desactiva_al_propio_admin(client, admin):
+    client.force_login(admin)
+    client.post(reverse("usuarios:gestion_toggle_activo", args=[admin.pk]))
+    admin.refresh_from_db()
+    assert admin.is_active
+
+
+def test_toggle_reactiva(client, admin, vendedor):
+    vendedor.is_active = False
+    vendedor.save()
+    client.force_login(admin)
+    client.post(reverse("usuarios:gestion_toggle_activo", args=[vendedor.pk]))
+    vendedor.refresh_from_db()
+    assert vendedor.is_active
+
+
+def test_reset_password_por_admin(client, admin, vendedor):
+    client.force_login(admin)
+    nueva = "CasiNueva2026#"
+    r = client.post(
+        reverse("usuarios:gestion_reset_password", args=[vendedor.pk]),
+        {"nueva_password": nueva, "confirmar_password": nueva},
+    )
+    assert r.status_code == 302
+    vendedor.refresh_from_db()
+    assert vendedor.check_password(nueva)
+
+
+def test_reset_password_debil_rechazada(client, admin, vendedor):
+    client.force_login(admin)
+    r = client.post(
+        reverse("usuarios:gestion_reset_password", args=[vendedor.pk]),
+        {"nueva_password": "1234", "confirmar_password": "1234"},
+    )
+    assert r.status_code == 200
+    assert "nueva_password" in r.context["form"].errors
+
+
+def test_cambio_propia_password(client, vendedor):
+    client.force_login(vendedor)
+    nueva = "MiClaveNueva2026#"
+    r = client.post(
+        reverse("usuarios:mi_cuenta_password"),
+        {
+            "old_password": "Clave12345!",
+            "new_password1": nueva,
+            "new_password2": nueva,
+        },
+    )
+    assert r.status_code == 302
+    vendedor.refresh_from_db()
+    assert vendedor.check_password(nueva)
+
+
+def test_cambio_propia_password_antigua_mal(client, vendedor):
+    client.force_login(vendedor)
+    r = client.post(
+        reverse("usuarios:mi_cuenta_password"),
+        {
+            "old_password": "equivicada",
+            "new_password1": "MiClaveNueva2026#",
+            "new_password2": "MiClaveNueva2026#",
+        },
+    )
+    assert r.status_code == 200
+    assert "old_password" in r.context["form"].errors
+
+
+def test_mi_cuenta_requiere_sesion(client):
+    assert client.get(reverse("usuarios:mi_cuenta_password")).status_code == 302
+
+
+@patch("apps.usuarios.views.registrar_evento")
+def test_acciones_de_gestion_registran_eventos(mock_evento, client, admin, vendedor):
+    client.force_login(admin)
+    client.post(
+        reverse("usuarios:gestion_crear"),
+        {
+            "username": "tercero",
+            "first_name": "Ter",
+            "last_name": "Cero",
+            "rol": "vendedor",
+            "password": CLAVE,
+            "confirmar_password": CLAVE,
+        },
+    )
+    tipos = [c.kwargs["tipo"] for c in mock_evento.call_args_list]
+    assert "usuario_creado" in tipos

@@ -99,3 +99,30 @@
   .kpi-grid, .cajero-grid, .accesos { grid-template-columns: 1fr; }
   .tarjeta-login { width: min(92vw, 560px); min-height: auto; padding: 2rem 1.5rem 1.25rem; }
 }
+
+/* ---------- Gestión de usuarios ---------- */
+.encabezado-acciones {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+  flex-wrap: wrap; margin-bottom: 1.5rem;
+}
+.usuario-celda { display: flex; align-items: center; gap: 0.6rem; }
+.usuario-iniciales {
+  display: inline-grid; place-items: center; flex: none;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--azul-suave); color: var(--azul);
+  font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em;
+}
+.tabla-hover .acciones { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.formulario-cuerpo { margin-top: 1.25rem; }
+.texto-formulario {
+  display: block; font-size: 0.75rem; color: var(--texto-suave); margin-top: 0.3rem;
+  line-height: 1.45;
+}
+.formulario-cuerpo .aviso { margin: 1.25rem 0; font-size: 0.85rem; }
+.campo-casilla { display: flex; align-items: center; gap: 0.55rem; }
+.campo-casilla input[type="checkbox"] {
+  width: 20px; height: 20px; min-height: 20px; accent-color: var(--azul); cursor: pointer;
+}
+.campo-casilla span { font-size: 0.9rem; color: var(--texto); }
+.tarjeta-angosta { max-width: 640px; margin: 0 auto; }
+

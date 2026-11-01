@@ -158,6 +158,8 @@ body.layout-admin { padding-left: var(--ancho-sidebar); }
 .sidebar-menu a:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
 .sidebar-menu a.activo { background: rgba(255, 255, 255, 0.16); color: #fff; box-shadow: inset 3px 0 0 var(--rojo); }
 .sidebar-pie { margin: 1rem 0 0; text-align: center; font-size: 0.72rem; color: rgba(255, 255, 255, 0.5); }
+.sidebar-pie a { color: rgba(255, 255, 255, 0.82); text-decoration: none; font-weight: 500; }
+.sidebar-pie a:hover { color: #fff; text-decoration: underline; }
 
 .topbar {
   position: sticky; top: 0; z-index: 10;
@@ -171,6 +173,12 @@ body.layout-admin { padding-left: var(--ancho-sidebar); }
 .topbar-usuario { display: flex; align-items: center; gap: 0.6rem; }
 .topbar-nombre { font-weight: 600; font-size: 0.9rem; }
 .topbar-derecha form { margin: 0; }
+.topbar-cuenta {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  color: var(--texto-suave); text-decoration: none; font-size: 0.85rem; font-weight: 500;
+}
+.topbar-cuenta:hover { color: var(--azul); }
+.topbar-cuenta .icono { width: 16px; height: 16px; }
 
 /* ==========================================================
    Layout del vendedor: barra horizontal
@@ -195,6 +203,12 @@ body.layout-admin { padding-left: var(--ancho-sidebar); }
 .navbar-vendedor-links a.activo { background: rgba(255, 255, 255, 0.18); color: #fff; }
 .navbar-vendedor-usuario { display: flex; align-items: center; gap: 0.7rem; }
 .navbar-vendedor-usuario form { margin: 0; }
+.enlace-claro {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  color: rgba(255, 255, 255, 0.85); text-decoration: none; font-size: 0.85rem; font-weight: 500;
+}
+.enlace-claro:hover { color: #fff; text-decoration: underline; }
+.enlace-claro .icono { width: 16px; height: 16px; }
 
 /* ==========================================================
    Páginas sobre fondo azul (login y errores)
