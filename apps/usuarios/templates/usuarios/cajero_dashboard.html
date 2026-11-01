@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Inicio · Punto Aparte{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/usuarios.css' %}">{% endblock %}
+
+{% block contenido %}
+<div class="encabezado">
+  <h2>Hola, {{ user.first_name|default:user.username }}</h2>
+  <p>Todo listo para el turno.</p>
+</div>
+
+<div class="cajero-grid">
+  <a class="pos-tarjeta" href="/ventas/">
+    {% include "componentes/icono.html" with nombre="caja" %}
+    <h3>Abrir Punto de Venta</h3>
+    <p>Escanea los productos, revisa el total y cobra al cliente.</p>
+    <span class="pos-boton">Comenzar a vender {% include "componentes/icono.html" with nombre="flecha" %}</span>
+  </a>
+
+  <section class="tarjeta resumen">
+    <h3>Resumen de ventas del turno</h3>
+    <div class="resumen-fila">
+      <span>Ventas realizadas</span>
+      <strong>{{ ventas_turno|default_if_none:"—" }}</strong>
+    </div>
+    <div class="resumen-fila">
+      <span>Total vendido</span>
+      <strong>{% if total_turno is None %}—{% else %}${{ total_turno }}{% endif %}</strong>
+    </div>
+    {% if ventas_turno is None %}<p class="resumen-nota">Se mostrará cuando esté el módulo de ventas.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -18,6 +18,10 @@ def admin(db):
     return Usuario.objects.create_superuser("admin1", password="Clave12345!")
 
 
+def _plantillas(respuesta):
+    return [t.name for t in respuesta.templates if t.name]
+
+
 def test_superusuario_queda_como_admin(admin):
     assert admin.rol == Usuario.Rol.ADMIN
 
@@ -44,6 +48,7 @@ def test_login_incorrecto_no_entra(client, vendedor):
     r = client.post(reverse("usuarios:login"), {"username": "vendedor1", "password": "mala"})
     assert r.status_code == 200
     assert "_auth_user_id" not in client.session
+    assert "Usuario o contraseña incorrectos" in r.content.decode()
 
 
 def test_decorador_bloquea_al_vendedor(rf, vendedor):
@@ -75,3 +80,29 @@ def test_inactividad_cierra_la_sesion(client, vendedor, settings):
     r = client.get(reverse("usuarios:inicio"))
     assert r.status_code == 302
     assert reverse("usuarios:login") in r.url
+
+
+def test_aviso_de_inactividad_se_ve_en_el_login(client, vendedor, settings):
+    client.force_login(vendedor)
+    sesion = client.session
+    sesion["ultima_actividad"] = time.time() - (settings.INACTIVIDAD_MINUTOS * 60 + 10)
+    sesion.save()
+    r = client.get(reverse("usuarios:inicio"), follow=True)
+    assert "expirado por inactividad" in r.content.decode()
+
+
+def test_inicio_admin_muestra_el_panel_de_administrador(client, admin):
+    client.force_login(admin)
+    r = client.get(reverse("usuarios:inicio"))
+    assert r.status_code == 200
+    assert "usuarios/admin_dashboard.html" in _plantillas(r)
+    assert "Auditoría" in r.content.decode()
+
+
+def test_inicio_vendedor_muestra_el_panel_de_cajero(client, vendedor):
+    client.force_login(vendedor)
+    r = client.get(reverse("usuarios:inicio"))
+    assert r.status_code == 200
+    assert "usuarios/cajero_dashboard.html" in _plantillas(r)
+    assert "Auditoría" not in r.content.decode()
+    assert "Abrir Punto de Venta" in r.content.decode()
