@@ -223,6 +223,231 @@ body.fondo-azul main { width: 100%; padding: 1.5rem 1rem; }
 .error-pagina p { margin: 0 0 1.75rem; color: var(--texto-suave); }
 
 /* ==========================================================
+   Componentes Comunes Reutilizables
+   ========================================================== */
+
+/* ---------- Badges / Etiquetas de Estado Extendidas ---------- */
+.badge-info { background: var(--azul-suave); color: var(--azul); }
+.badge-inactivo { background: #F1F5F9; color: var(--texto-suave); border: 1px solid var(--borde); }
+.badge-pendiente { background: var(--aviso-suave); color: var(--aviso); }
+.badge-cancelado { background: var(--rojo-suave); color: #B71C1C; }
+.badge-lg { padding: 0.35rem 0.85rem; font-size: 0.85rem; }
+.badge-punto { display: inline-flex; align-items: center; gap: 0.4rem; }
+.badge-punto::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+/* ---------- Tablas y Envoltorio Responsivo ---------- */
+.tabla-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--radio);
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+}
+.tabla-hover tbody tr:hover td { background: rgba(11, 58, 117, 0.03); }
+td.acciones { text-align: right; white-space: nowrap; }
+
+/* ---------- Paginación ---------- */
+.paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem 0 0.5rem;
+}
+.paginacion-info {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+.paginacion-controles {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.paginacion-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 0.65rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.paginacion-btn:hover:not(.deshabilitado):not(.activo) {
+  background: var(--azul-suave);
+  color: var(--azul);
+  border-color: var(--azul);
+}
+.paginacion-btn.activo {
+  background: var(--azul);
+  color: #fff;
+  border-color: var(--azul);
+  font-weight: 600;
+}
+.paginacion-btn.deshabilitado {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+/* ---------- Estado Vacío ---------- */
+.estado-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 3.5rem 1.5rem;
+  background: var(--superficie);
+  border-radius: var(--radio);
+}
+.estado-vacio-icono {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 1rem;
+  color: var(--azul);
+  opacity: 0.75;
+}
+.estado-vacio-titulo {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--texto);
+  margin: 0 0 0.4rem;
+}
+.estado-vacio-texto {
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+  max-width: 44ch;
+  margin: 0 0 1.25rem;
+}
+
+/* ---------- Barra de Filtros ---------- */
+.barra-filtros {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+.barra-filtros .campo { margin-bottom: 0; }
+.barra-filtros-buscar { flex: 1; min-width: 240px; }
+.barra-filtros-acciones { display: flex; align-items: center; gap: 0.5rem; }
+
+/* ---------- Formulario en Tarjeta ---------- */
+.tarjeta-formulario {
+  max-width: 760px;
+  margin: 0 auto 2rem;
+  background: var(--superficie);
+  border-radius: var(--radio-grande);
+  box-shadow: var(--sombra);
+  padding: 2rem;
+}
+.formulario-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--borde);
+}
+.formulario-cabecera h2, .formulario-cabecera h3 { margin: 0; }
+.formulario-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.formulario-grid .col-completa { grid-column: span 2; }
+.formulario-acciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--borde);
+}
+
+/* ---------- Modal de Confirmación y Diálogos ---------- */
+.modal-telon {
+  position: fixed;
+  inset: 0;
+  background: rgba(11, 58, 117, 0.45);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  z-index: 1000;
+  transition: opacity 0.2s ease;
+}
+.modal-telon[hidden] {
+  display: none !important;
+}
+.modal {
+  width: min(520px, 100%);
+  background: var(--superficie);
+  border-radius: var(--radio-grande);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  animation: modalEntrada 0.18s ease-out;
+}
+@keyframes modalEntrada {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.modal-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.modal-titulo {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--texto);
+  margin: 0;
+}
+.modal-cerrar {
+  background: transparent;
+  border: 0;
+  color: var(--texto-suave);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+}
+.modal-cerrar:hover {
+  background: var(--fondo);
+  color: var(--texto);
+}
+.modal-cuerpo {
+  font-size: 0.95rem;
+  color: var(--texto-suave);
+  line-height: 1.5;
+  margin-bottom: 1.75rem;
+}
+.modal-pie {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+/* ==========================================================
    Pantallas pequeñas
    ========================================================== */
 @media (max-width: 900px) {

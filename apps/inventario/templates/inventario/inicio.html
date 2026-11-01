@@ -156,19 +156,7 @@
     </table>
   </div>
 
-  <!-- Paginación simple -->
-  {% if productos.has_other_pages %}
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.25rem; font-size: 0.875rem;">
-    <span class="texto-suave">Página {{ productos.number }} de {{ productos.paginator.num_pages }}</span>
-    <div style="display: flex; gap: 0.5rem;">
-      {% if productos.has_previous %}
-        <a href="?page={{ productos.previous_page_number }}{% if query %}&q={{ query }}{% endif %}{% if filtro_stock_bajo %}&stock_bajo=1{% endif %}" class="btn btn-secundario btn-chico">Anterior</a>
-      {% endif %}
-      {% if productos.has_next %}
-        <a href="?page={{ productos.next_page_number }}{% if query %}&q={{ query }}{% endif %}{% if filtro_stock_bajo %}&stock_bajo=1{% endif %}" class="btn btn-secundario btn-chico">Siguiente</a>
-      {% endif %}
-    </div>
-  </div>
-  {% endif %}
+  <!-- Paginación -->
+  {% include "componentes/paginacion.html" with page_obj=productos query=query query_extra=filtro_stock_bajo|yesno:"stock_bajo=1," %}
 </div>
 {% endblock %}
