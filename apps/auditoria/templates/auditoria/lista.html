@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Auditoría · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Auditoría del Sistema{% endblock %}
+
+{% block contenido %}
+<div class="encabezado">
+  <h2>Registro de Eventos y Seguridad</h2>
+  <p class="texto-suave">Historial de accesos, operaciones y cambios relevantes registrados en MongoDB.</p>
+</div>
+
+{% if not mongo_disponible %}
+<div class="mensaje mensaje-warning" role="alert" style="margin-bottom: 1.5rem;">
+  <div>
+    <strong>Aviso del servicio:</strong> La base de datos de auditoría (MongoDB) no está accesible en este momento. El sistema POS y la base de datos relacional continúan operando con total normalidad.
+  </div>
+</div>
+{% endif %}
+
+<!-- Barra de Filtros -->
+<div class="tarjeta" style="margin-bottom: 1.5rem;">
+  <form method="get" class="barra-filtros">
+    <!-- Filtro por Tipo de Evento -->
+    <div class="campo">
+      <label for="filtro-tipo" class="campo-etiqueta">Tipo de evento</label>
+      <select id="filtro-tipo" name="tipo" onchange="this.form.submit()">
+        <option value="">Todos los eventos</option>
+        {% for t in tipos_disponibles %}
+          <option value="{{ t }}" {% if filtro_tipo == t %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+        {% if filtro_tipo and filtro_tipo not in tipos_disponibles %}
+          <option value="{{ filtro_tipo }}" selected>{{ filtro_tipo }}</option>
+        {% endif %}
+      </select>
+    </div>
+
+    <!-- Filtro por Usuario -->
+    <div class="campo">
+      <label for="filtro-usuario" class="campo-etiqueta">Usuario</label>
+      <input id="filtro-usuario" type="text" name="usuario" value="{{ filtro_usuario }}" placeholder="Buscar por usuario...">
+    </div>
+
+    <!-- Rango de Fechas -->
+    <div class="campo">
+      <label for="filtro-desde" class="campo-etiqueta">Desde</label>
+      <input id="filtro-desde" type="date" name="fecha_desde" value="{{ fecha_desde }}">
+    </div>
+    <div class="campo">
+      <label for="filtro-hasta" class="campo-etiqueta">Hasta</label>
+      <input id="filtro-hasta" type="date" name="fecha_hasta" value="{{ fecha_hasta }}">
+    </div>
+
+    <!-- Botones de Acción -->
+    <div class="barra-filtros-acciones">
+      <button type="submit" class="btn btn-primario btn-chico">Filtrar</button>
+      {% if filtro_tipo or filtro_usuario or fecha_desde or fecha_hasta %}
+        <a href="{% url 'auditoria:inicio' %}" class="btn btn-secundario btn-chico">Limpiar</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- Tabla de Eventos -->
+<div class="tabla-responsive">
+  <table class="tabla-hover">
+    <thead>
+      <tr>
+        <th style="width: 180px;">Fecha / Hora</th>
+        <th style="width: 150px;">Tipo</th>
+        <th>Usuario</th>
+        <th style="width: 140px;">IP</th>
+        <th>Detalle</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ev in eventos %}
+      <tr>
+        <td class="texto-suave" style="font-size: 0.85rem; white-space: nowrap;">
+          {{ ev.fecha|date:"d/m/Y H:i:s"|default:ev.fecha }}
+        </td>
+        <td>
+          {% if ev.tipo == "login" %}
+            <span class="badge badge-ok badge-punto">Login</span>
+          {% elif ev.tipo == "logout" %}
+            <span class="badge badge-inactivo">Logout</span>
+          {% elif ev.tipo == "login_fallido" %}
+            <span class="badge badge-alerta badge-punto">Fallo Login</span>
+          {% elif ev.tipo == "venta_cobrada" %}
+            <span class="badge badge-ok">Venta Cobrada</span>
+          {% elif ev.tipo == "anulacion" %}
+            <span class="badge badge-cancelado">Anulación</span>
+          {% else %}
+            <span class="badge badge-info">{{ ev.tipo }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if ev.usuario %}
+            <strong>{{ ev.usuario.username|default:"—" }}</strong>
+            {% if ev.usuario.rol %}
+              <small class="texto-suave">({{ ev.usuario.rol }})</small>
+            {% endif %}
+          {% else %}
+            <span class="texto-suave">Sistema / Anónimo</span>
+          {% endif %}
+        </td>
+        <td class="texto-suave" style="font-family: monospace; font-size: 0.85rem;">
+          {{ ev.ip|default:"—" }}
+        </td>
+        <td style="font-size: 0.875rem;">
+          {% if ev.detalle.mensaje %}
+            {{ ev.detalle.mensaje }}
+          {% else %}
+            {% for k, v in ev.detalle.items %}
+              <span class="texto-suave">{{ k }}:</span> {{ v }}{% if not forloop.last %}, {% endif %}
+            {% empty %}
+              <span class="texto-suave">—</span>
+            {% endfor %}
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="5">
+          {% include "componentes/estado_vacio.html" with titulo="No se encontraron eventos de auditoría" mensaje="No hay registros que coincidan con los filtros aplicados o MongoDB se encuentra vacío." icono="auditoria" %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Paginación -->
+{% include "componentes/paginacion.html" with page_obj=eventos query_extra=query_extra %}
+{% endblock %}

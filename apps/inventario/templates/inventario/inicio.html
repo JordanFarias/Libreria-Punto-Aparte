@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% load static %}
+
+{# provisional, Julio lo reemplaza con su CRUD #}
+
+{% block titulo %}Inventario · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Inventario{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/inventario.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="encabezado">
+  <h2>Gestión de Inventario</h2>
+  <p class="texto-suave">Catálogo de productos, existencias y accesos a administración.</p>
+</div>
+
+<!-- Tarjetas de métricas reales -->
+<div class="kpi-grid">
+  <div class="kpi">
+    <div class="kpi-icono">
+      {% include "componentes/icono.html" with nombre="inventario" %}
+    </div>
+    <div>
+      <p class="kpi-etiqueta">Productos Activos</p>
+      <p class="kpi-valor">{{ productos_activos }}</p>
+      <p class="kpi-detalle">En catálogo disponible</p>
+    </div>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi-icono {% if stock_bajo_count > 0 %}rojo{% endif %}">
+      {% include "componentes/icono.html" with nombre="alerta" %}
+    </div>
+    <div>
+      <p class="kpi-etiqueta">Stock Bajo / Crítico</p>
+      <p class="kpi-valor">{{ stock_bajo_count }}</p>
+      <p class="kpi-detalle">Bajo el umbral mínimo</p>
+    </div>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi-icono">
+      {% include "componentes/icono.html" with nombre="boleta" %}
+    </div>
+    <div>
+      <p class="kpi-etiqueta">Clasificación</p>
+      <p class="kpi-valor">{{ categorias_count }} <small>cat.</small> / {{ marcas_count }} <small>marcas</small></p>
+      <p class="kpi-detalle">{{ proveedores_count }} proveedores registrados</p>
+    </div>
+  </div>
+</div>
+
+{% if request.user.es_admin %}
+<!-- Atajos al panel de administración (solo admin) -->
+<h3 class="seccion-titulo">Administración de Catálogo</h3>
+<div class="accesos">
+  <div class="tarjeta acceso-admin-card">
+    <div class="acceso-admin-header">
+      <h4>Productos</h4>
+      <span class="badge badge-admin">{{ productos_activos }} activos</span>
+    </div>
+    <p class="texto-suave" style="font-size: 0.85rem; margin: 0.25rem 0 0.75rem;">Gestión de precios, stock, imágenes y códigos de barra.</p>
+    <div class="acceso-admin-acciones">
+      <a href="/admin/inventario/producto/" class="btn btn-secundario btn-chico">Ver lista</a>
+      <a href="/admin/inventario/producto/add/" class="btn btn-primario btn-chico">+ Agregar producto</a>
+    </div>
+  </div>
+
+  <div class="tarjeta acceso-admin-card">
+    <div class="acceso-admin-header">
+      <h4>Categorías</h4>
+      <span class="badge badge-admin">{{ categorias_count }} registradas</span>
+    </div>
+    <p class="texto-suave" style="font-size: 0.85rem; margin: 0.25rem 0 0.75rem;">Categorías y subcategorías para organizar el inventario.</p>
+    <div class="acceso-admin-acciones">
+      <a href="/admin/inventario/categoria/" class="btn btn-secundario btn-chico">Ver lista</a>
+      <a href="/admin/inventario/categoria/add/" class="btn btn-primario btn-chico">+ Agregar categoría</a>
+    </div>
+  </div>
+
+  <div class="tarjeta acceso-admin-card">
+    <div class="acceso-admin-header">
+      <h4>Marcas y Proveedores</h4>
+      <span class="badge badge-admin">{{ marcas_count }} / {{ proveedores_count }}</span>
+    </div>
+    <p class="texto-suave" style="font-size: 0.85rem; margin: 0.25rem 0 0.75rem;">Marcas asociadas y datos de contacto de proveedores.</p>
+    <div class="acceso-admin-acciones">
+      <a href="/admin/inventario/marca/" class="btn btn-secundario btn-chico">Marcas</a>
+      <a href="/admin/inventario/proveedor/" class="btn btn-secundario btn-chico">Proveedores</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Catálogo de consulta (Búsqueda de solo lectura) -->
+<h3 class="seccion-titulo">Consulta de Productos</h3>
+<div class="tarjeta" style="margin-bottom: 2rem;">
+  <form method="get" action="" class="barra-filtros">
+    <div class="campo" style="margin-bottom: 0; flex: 1; min-width: 240px;">
+      <input type="text" name="q" value="{{ query }}" placeholder="Buscar por nombre, SKU o código de barras..." autofocus>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <label style="display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.9rem; font-weight: 500;">
+        <input type="checkbox" name="stock_bajo" value="1" {% if filtro_stock_bajo %}checked{% endif %} onchange="this.form.submit()">
+        Solo stock bajo
+      </label>
+    </div>
+    <button type="submit" class="btn btn-primario btn-chico">Buscar</button>
+    {% if query or filtro_stock_bajo %}
+      <a href="{% url 'inventario:inicio' %}" class="btn btn-secundario btn-chico">Limpiar</a>
+    {% endif %}
+  </form>
+
+  <div style="overflow-x: auto; margin-top: 1.25rem;">
+    <table>
+      <thead>
+        <tr>
+          <th>SKU</th>
+          <th>Código de barras</th>
+          <th>Nombre</th>
+          <th>Categoría</th>
+          <th>Marca</th>
+          <th style="text-align: right;">Precio Venta</th>
+          <th style="text-align: center;">Stock</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in productos %}
+        <tr>
+          <td><strong>{{ p.sku }}</strong></td>
+          <td class="texto-suave">{{ p.codigo_barras|default:"—" }}</td>
+          <td>{{ p.nombre }}</td>
+          <td>{{ p.categoria.nombre|default:"—" }}</td>
+          <td>{{ p.marca.nombre|default:"—" }}</td>
+          <td style="text-align: right; font-weight: 600;">${{ p.precio_venta|floatformat:"0" }}</td>
+          <td style="text-align: center; font-weight: 700;">{{ p.stock_actual }}</td>
+          <td>
+            {% if p.stock_bajo %}
+              <span class="badge badge-alerta">Bajo (mín. {{ p.stock_minimo }})</span>
+            {% else %}
+              <span class="badge badge-ok">Normal</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="8" style="text-align: center; padding: 2.5rem 1rem;" class="texto-suave">
+            No se encontraron productos{% if query %} con el término "{{ query }}"{% endif %}{% if filtro_stock_bajo %} con stock bajo{% endif %}.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Paginación -->
+  {% include "componentes/paginacion.html" with page_obj=productos query=query query_extra=filtro_stock_bajo|yesno:"stock_bajo=1," %}
+</div>
+{% endblock %}

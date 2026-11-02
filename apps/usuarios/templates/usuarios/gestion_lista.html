@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Gestión de Usuarios · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Gestión de Usuarios{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="encabezado encabezado-acciones">
+  <div>
+    <h2>Administración de Cuentas</h2>
+    <p class="texto-suave">Crear cuentas, asignar roles y administrar el acceso de las personas en el sistema.</p>
+  </div>
+  <a href="{% url 'usuarios:gestion_crear' %}" class="btn btn-primario btn-chico">
+    {% include "componentes/icono.html" with nombre="mas" %} Nuevo usuario
+  </a>
+</div>
+
+<!-- Barra de filtros -->
+<div class="tarjeta" style="margin-bottom: 1.5rem;">
+  <form method="get" class="barra-filtros">
+    <div class="campo barra-filtros-buscar">
+      <label for="filtro-q" class="campo-etiqueta">Búsqueda</label>
+      <input id="filtro-q" type="text" name="q" value="{{ query }}"
+             placeholder="Buscar por usuario o nombre...">
+    </div>
+
+    <div class="campo">
+      <label for="filtro-rol" class="campo-etiqueta">Rol</label>
+      <select id="filtro-rol" name="rol">
+        <option value="">Todos los roles</option>
+        <option value="admin" {% if filtro_rol == "admin" %}selected{% endif %}>Administrador</option>
+        <option value="vendedor" {% if filtro_rol == "vendedor" %}selected{% endif %}>Vendedor</option>
+      </select>
+    </div>
+
+    <div class="campo">
+      <label for="filtro-estado" class="campo-etiqueta">Estado</label>
+      <select id="filtro-estado" name="estado">
+        <option value="">Todos los estados</option>
+        <option value="activo" {% if filtro_estado == "activo" %}selected{% endif %}>Activos</option>
+        <option value="inactivo" {% if filtro_estado == "inactivo" %}selected{% endif %}>Inactivos</option>
+      </select>
+    </div>
+
+    <div class="barra-filtros-acciones">
+      <button type="submit" class="btn btn-primario btn-chico">Filtrar</button>
+      {% if query or filtro_rol or filtro_estado %}
+        <a href="{% url 'usuarios:gestion' %}" class="btn btn-secundario btn-chico">Limpiar</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- Tabla de usuarios -->
+<div class="tabla-responsive">
+  <table class="tabla-hover">
+    <thead>
+      <tr>
+        <th>Usuario</th>
+        <th>Nombre</th>
+        <th>Rol</th>
+        <th style="text-align: center;">Estado</th>
+        <th>Último acceso</th>
+        <th class="acciones">Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in usuarios %}
+      <tr>
+        <td>
+          <div class="usuario-celda">
+            <span class="usuario-iniciales" data-nombre="{{ u.first_name }} {{ u.username }}"></span>
+            <strong>{{ u.username }}</strong>
+            {% if u.pk == user.pk %}<span class="badge badge-info">Tú</span>{% endif %}
+          </div>
+        </td>
+        <td>{{ u.first_name }} {{ u.last_name }}</td>
+        <td>
+          {% if u.es_admin %}
+            <span class="badge badge-admin">Administrador</span>
+          {% else %}
+            <span class="badge badge-vendedor">Vendedor</span>
+          {% endif %}
+        </td>
+        <td style="text-align: center;">
+          {% if u.is_active %}
+            <span class="badge badge-ok badge-punto">Activo</span>
+          {% else %}
+            <span class="badge badge-inactivo">Inactivo</span>
+          {% endif %}
+        </td>
+        <td class="texto-suave" style="font-size: 0.85rem;">
+          {{ u.last_login|date:"d/m/Y H:i"|default:"—" }}
+        </td>
+        <td class="acciones">
+          <a href="{% url 'usuarios:gestion_editar' u.pk %}" class="btn btn-secundario btn-chico">Editar</a>
+          <a href="{% url 'usuarios:gestion_reset_password' u.pk %}" class="btn btn-secundario btn-chico">Contraseña</a>
+          <button type="button" class="btn {% if u.is_active %}btn-peligro{% else %}btn-primario{% endif %} btn-chico"
+                  data-abrir-modal="modal-toggle-{{ u.pk }}">
+            {% if u.is_active %}Desactivar{% else %}Activar{% endif %}
+          </button>
+        </td>
+      </tr>
+      {% if u.is_active %}
+        {% include "componentes/modal_confirmacion.html" with modal_id="modal-toggle-"|add:u.pk titulo="¿Confirmar desactivación?" mensaje="Esta persona no podrá iniciar sesión mientras su cuenta esté desactivada." form_action="/usuarios/gestion/"|add:u.pk|stringformat:"s"|add:"/toggle-activo/" btn_confirmar_texto="Sí, desactivar" btn_confirmar_clase="btn-peligro" %}
+      {% else %}
+        {% include "componentes/modal_confirmacion.html" with modal_id="modal-toggle-"|add:u.pk titulo="¿Confirmar activación?" mensaje="Esta persona volverá a tener acceso al sistema." form_action="/usuarios/gestion/"|add:u.pk|stringformat:"s"|add:"/toggle-activo/" btn_confirmar_texto="Sí, activar" btn_confirmar_clase="btn-primario" %}
+      {% endif %}
+      {% empty %}
+      <tr>
+        <td colspan="6">
+          {% include "componentes/estado_vacio.html" with titulo="Sin usuarios" mensaje="No se encontraron cuentas que coincidan con la búsqueda." icono="usuarios" accion_url="/usuarios/gestion/crear/" accion_texto="Nuevo usuario" %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Paginación -->
+{% include "componentes/paginacion.html" with page_obj=usuarios query=query query_extra=query_extra %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.querySelectorAll(".usuario-iniciales").forEach(function (el) {
+    var base = (el.dataset.nombre || "").trim();
+    if (!base) { base = "usuario"; }
+    var partes = base.split(/\s+/).filter(Boolean);
+    var iniciales = partes.slice(0, 2).map(function (p) { return p.charAt(0).toUpperCase(); }).join("");
+    el.textContent = iniciales || "US";
+  });
+</script>
+{% endblock %}

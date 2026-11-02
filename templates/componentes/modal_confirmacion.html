@@ -1,0 +1,44 @@
+{% comment %}
+Componente de Modal de Confirmación accesible.
+Uso:
+  Botón disparador:
+    <button type="button" class="btn btn-peligro btn-chico" data-abrir-modal="modal-desactivar-1">Desactivar</button>
+  Inclusión:
+    {% include "componentes/modal_confirmacion.html" with modal_id="modal-desactivar-1" titulo="¿Desactivar?" mensaje="No podrá acceder." form_action="/usuarios/desactivar/" btn_confirmar_texto="Sí, desactivar" btn_confirmar_clase="btn-peligro" %}
+{% endcomment %}
+<div class="modal-telon" id="{{ modal_id|default:'modal-confirmacion' }}" hidden role="dialog" aria-modal="true" aria-labelledby="{{ modal_id }}-titulo">
+  <div class="modal">
+    <div class="modal-cabecera">
+      <h3 class="modal-titulo" id="{{ modal_id }}-titulo">{{ titulo|default:"¿Confirmar acción?" }}</h3>
+      <button type="button" class="modal-cerrar" data-cerrar-modal aria-label="Cerrar modal">&times;</button>
+    </div>
+
+    <div class="modal-cuerpo">
+      <p>{{ mensaje|default:"Por favor, confirma si deseas continuar con esta operación." }}</p>
+    </div>
+
+    <div class="modal-pie">
+      <button type="button" class="btn btn-secundario btn-chico" data-cerrar-modal>
+        {{ btn_cancelar_texto|default:"Cancelar" }}
+      </button>
+
+      {% if form_action %}
+        <form method="post" action="{{ form_action }}" style="margin: 0; display: inline;">
+          {% csrf_token %}
+          {% if form_extra %}{{ form_extra|safe }}{% endif %}
+          <button type="submit" class="btn {{ btn_confirmar_clase|default:'btn-peligro' }} btn-chico">
+            {{ btn_confirmar_texto|default:"Confirmar" }}
+          </button>
+        </form>
+      {% elif accion_url %}
+        <a href="{{ accion_url }}" class="btn {{ btn_confirmar_clase|default:'btn-primario' }} btn-chico">
+          {{ btn_confirmar_texto|default:"Confirmar" }}
+        </a>
+      {% else %}
+        <button type="button" class="btn {{ btn_confirmar_clase|default:'btn-primario' }} btn-chico" data-cerrar-modal>
+          {{ btn_confirmar_texto|default:"Aceptar" }}
+        </button>
+      {% endif %}
+    </div>
+  </div>
+</div>

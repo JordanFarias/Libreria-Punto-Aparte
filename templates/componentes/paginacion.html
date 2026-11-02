@@ -1,0 +1,46 @@
+{% comment %}
+Componente de paginación reutilizable.
+Uso:
+  {% include "componentes/paginacion.html" with page_obj=productos query_params="q="|add:query %}
+  o simplemente:
+  {% include "componentes/paginacion.html" with page_obj=productos %}
+{% endcomment %}
+{% if page_obj.has_other_pages %}
+<nav class="paginacion" aria-label="Navegación de páginas">
+  <div class="paginacion-info">
+    Mostrando página <strong>{{ page_obj.number }}</strong> de <strong>{{ page_obj.paginator.num_pages }}</strong>
+    {% if page_obj.paginator.count %}
+      <span class="texto-suave">({{ page_obj.paginator.count }} registros en total)</span>
+    {% endif %}
+  </div>
+
+  <div class="paginacion-controles">
+    {# Botón Anterior #}
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}{% if query_extra %}&{{ query_extra }}{% endif %}" class="paginacion-btn" aria-label="Página anterior">
+        &lsaquo; Anterior
+      </a>
+    {% else %}
+      <span class="paginacion-btn deshabilitado" aria-disabled="true">&lsaquo; Anterior</span>
+    {% endif %}
+
+    {# Números de página simples #}
+    {% for num in page_obj.paginator.page_range %}
+      {% if page_obj.number == num %}
+        <span class="paginacion-btn activo" aria-current="page">{{ num }}</span>
+      {% elif num > page_obj.number|add:"-3" and num < page_obj.number|add:"3" %}
+        <a href="?page={{ num }}{% if query %}&q={{ query }}{% endif %}{% if query_extra %}&{{ query_extra }}{% endif %}" class="paginacion-btn">{{ num }}</a>
+      {% endif %}
+    {% endfor %}
+
+    {# Botón Siguiente #}
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}{% if query_extra %}&{{ query_extra }}{% endif %}" class="paginacion-btn" aria-label="Página siguiente">
+        Siguiente &rsaquo;
+      </a>
+    {% else %}
+      <span class="paginacion-btn deshabilitado" aria-disabled="true">Siguiente &rsaquo;</span>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}

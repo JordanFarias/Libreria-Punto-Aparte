@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Inicio · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Inicio{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/usuarios.css' %}">{% endblock %}
+
+{% block contenido %}
+<div class="encabezado">
+  <h2>Hola, {{ user.first_name|default:user.username }}</h2>
+  <p>Este es el resumen del local.</p>
+</div>
+
+<div class="kpi-grid">
+  <article class="kpi">
+    <div class="kpi-icono">{% include "componentes/icono.html" with nombre="dinero" %}</div>
+    <div>
+      <p class="kpi-etiqueta">Ventas del día</p>
+      <p class="kpi-valor">{% if ventas_dia is None %}—{% else %}${{ ventas_dia }} <small>CLP</small>{% endif %}</p>
+      {% if ventas_dia is None %}<p class="kpi-detalle">Se mostrará cuando esté el módulo de ventas</p>{% endif %}
+    </div>
+  </article>
+
+  <article class="kpi">
+    <div class="kpi-icono {% if stock_bajo %}rojo{% endif %}">{% include "componentes/icono.html" with nombre="alerta" %}</div>
+    <div>
+      <p class="kpi-etiqueta">Productos con stock bajo</p>
+      <p class="kpi-valor">{{ stock_bajo }}</p>
+      <p class="kpi-detalle">
+        {% if stock_bajo %}<span class="badge badge-alerta">Revisar inventario</span>{% else %}<span class="badge badge-ok">Todo en orden</span>{% endif %}
+      </p>
+    </div>
+  </article>
+
+  <article class="kpi">
+    <div class="kpi-icono">{% include "componentes/icono.html" with nombre="usuarios" %}</div>
+    <div>
+      <p class="kpi-etiqueta">Usuarios activos</p>
+      <p class="kpi-valor">{{ usuarios_admin|add:usuarios_vendedor }}</p>
+      <p class="kpi-detalle">{{ usuarios_admin }} admin · {{ usuarios_vendedor }} vendedores</p>
+    </div>
+  </article>
+
+  <article class="kpi">
+    <div class="kpi-icono">{% include "componentes/icono.html" with nombre="promociones" %}</div>
+    <div>
+      <p class="kpi-etiqueta">Promociones activas en pantalla</p>
+      <p class="kpi-valor">{{ promociones_activas|default_if_none:"—" }}</p>
+      {% if promociones_activas is None %}<p class="kpi-detalle">Se mostrará cuando esté la gestión de promociones</p>{% endif %}
+    </div>
+  </article>
+
+  <article class="kpi">
+    <div class="kpi-icono">{% include "componentes/icono.html" with nombre="boleta" %}</div>
+    <div>
+      <p class="kpi-etiqueta">Transacciones del turno</p>
+      <p class="kpi-valor">{{ transacciones_turno|default_if_none:"—" }}</p>
+      {% if transacciones_turno is None %}<p class="kpi-detalle">Se mostrará cuando esté el módulo de ventas</p>{% endif %}
+    </div>
+  </article>
+</div>
+
+<h3 class="seccion-titulo">Accesos rápidos</h3>
+<div class="accesos">
+  <a class="acceso" href="/ventas/">{% include "componentes/icono.html" with nombre="caja" %} Abrir la caja</a>
+  <a class="acceso" href="/inventario/">{% include "componentes/icono.html" with nombre="inventario" %} Gestionar inventario</a>
+  <a class="acceso" href="/usuarios/gestion/">{% include "componentes/icono.html" with nombre="usuarios" %} Administrar usuarios</a>
+  <a class="acceso" href="/pantalla/admin/">{% include "componentes/icono.html" with nombre="promociones" %} Promociones de la pantalla</a>
+  <a class="acceso" href="/reportes/">{% include "componentes/icono.html" with nombre="reportes" %} Ver reportes</a>
+  <a class="acceso" href="/auditoria/">{% include "componentes/icono.html" with nombre="auditoria" %} Auditoría</a>
+</div>
+{% endblock %}
