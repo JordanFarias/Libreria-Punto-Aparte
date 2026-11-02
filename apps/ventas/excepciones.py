@@ -25,3 +25,19 @@ class DescuentoInvalido(ErrorDeVentas):
 
 class ReglaPendiente(ErrorDeVentas):
     """Falta una decisión de negocio (por ejemplo la tasa de IVA)."""
+
+
+class PagoInvalido(ErrorDeVentas):
+    """Pagos insuficientes, excesivos o mal formados."""
+
+
+class SinPermiso(ErrorDeVentas):
+    """El usuario no tiene permiso para la operación."""
+
+
+class VentaYaAnulada(ErrorDeVentas):
+    """La venta ya estaba anulada."""
+
+
+class MotivoObligatorio(ErrorDeVentas):
+    """La anulación exige un motivo."""

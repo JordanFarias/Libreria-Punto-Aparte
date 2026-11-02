@@ -1,0 +1,223 @@
+"""Servicios transaccionales del módulo de ventas."""
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
+
+from . import integraciones
+from .carrito import armar_lineas, modelo_producto, normalizar_items
+from .excepciones import (
+    CarritoInvalido,
+    MotivoObligatorio,
+    PagoInvalido,
+    ReglaPendiente,
+    SinPermiso,
+    VentaYaAnulada,
+)
+from .models import DetalleVenta, Pago, Venta
+from .pricing import calcular_totales, normalizar_porcentaje
+
+ADMIN = "admin"
+MEDIOS = {m.value for m in Pago.Medio}
+MAX_MONTO = Decimal("999999999")
+
+
+def es_admin(usuario):
+    return getattr(usuario, "rol", None) == ADMIN
+
+
+def _monto(valor):
+    """Importe entero positivo en pesos, como Decimal."""
+    if isinstance(valor, bool):
+        raise PagoInvalido("Monto inválido")
+    try:
+        monto = Decimal(str(valor).strip())
+    except (InvalidOperation, ValueError):
+        raise PagoInvalido("Monto inválido") from None
+    if not monto.is_finite() or monto <= 0 or monto != monto.to_integral_value():
+        raise PagoInvalido("Monto inválido")
+    if monto > MAX_MONTO:
+        raise PagoInvalido("Monto inválido")
+    return monto
+
+
+def resolver_pagos(pagos, total):
+    """Valida los pagos recibidos y calcula lo aplicado y el vuelto.
+
+    Cada pago es ``{"medio": ..., "monto": ...}``. En efectivo, ``monto`` es el
+    dinero ENTREGADO por el cliente; en tarjeta y transferencia es lo cobrado.
+
+    * Tarjeta y transferencia no generan vuelto: en conjunto no pueden superar
+      el total.
+    * El efectivo cubre el resto; si entrega más de lo necesario, la diferencia
+      es el vuelto. Varias líneas de efectivo se suman en un solo pago.
+
+    Devuelve una lista de ``(medio, monto_aplicado, monto_entregado | None)``.
+    """
+    if not isinstance(pagos, list) or not pagos:
+        raise PagoInvalido("Debes registrar al menos un pago")
+
+    efectivo = Decimal("0")
+    otros = []
+    for pago in pagos:
+        if not isinstance(pago, dict):
+            raise PagoInvalido("Pago inválido")
+        medio = pago.get("medio")
+        if medio not in MEDIOS:
+            raise PagoInvalido("Medio de pago inválido")
+        monto = _monto(pago.get("monto"))
+        if medio == Pago.Medio.EFECTIVO:
+            efectivo += monto
+        else:
+            otros.append((medio, monto))
+
+    suma_otros = sum((m for _, m in otros), Decimal("0"))
+    if suma_otros > total:
+        raise PagoInvalido("Los pagos con tarjeta o transferencia superan el total")
+    pendiente = total - suma_otros
+
+    if efectivo == 0:
+        if suma_otros != total:
+            raise PagoInvalido("Pago insuficiente")
+        return [(medio, monto, None) for medio, monto in otros]
+
+    if pendiente == 0:
+        raise PagoInvalido("El pago en efectivo no es necesario")
+    if efectivo < pendiente:
+        raise PagoInvalido("Pago insuficiente")
+
+    resultado = [(medio, monto, None) for medio, monto in otros]
+    resultado.append((Pago.Medio.EFECTIVO, pendiente, efectivo))
+    return resultado
+
+
+def _descontar_stock(cantidades):
+    """Descuenta stock con los productos ya bloqueados (orden ascendente de ID).
+
+    Inventario no expone un servicio para esto, así que se actualiza
+    ``Producto.stock_actual`` con una expresión atómica; el CHECK
+    ``stock_actual >= 0`` de la base es la última defensa.
+    """
+    Producto = modelo_producto()
+    for pid in sorted(cantidades):
+        Producto.objects.filter(pk=pid).update(
+            stock_actual=F("stock_actual") - cantidades[pid]
+        )
+
+
+def _reponer_stock(cantidades):
+    Producto = modelo_producto()
+    for pid in sorted(cantidades):
+        Producto.objects.filter(pk=pid).update(
+            stock_actual=F("stock_actual") + cantidades[pid]
+        )
+
+
+def crear_venta(usuario, items, pagos, descuento_pct=0):
+    """Registra una venta completa de forma atómica.
+
+    1. Valida la forma del carrito y el porcentaje de descuento.
+    2. Bloquea los productos con ``select_for_update()`` ordenados por ID
+       (evita deadlocks) y vuelve a validar existencia, estado y stock.
+    3. Calcula totales y valida pagos.
+    4. Crea Venta, DetalleVenta y Pago, y descuenta el stock.
+    Cualquier error revierte todo. La notificación a la pantalla se ejecuta
+    solo después del commit.
+    """
+    cantidades = normalizar_items(items)
+    if not cantidades:
+        raise CarritoInvalido("El carrito está vacío")
+
+    pct = normalizar_porcentaje(descuento_pct)
+    if pct > 0 and not es_admin(usuario):
+        raise SinPermiso("Solo un administrador puede aplicar descuentos")
+
+    with transaction.atomic():
+        Producto = modelo_producto()
+        bloqueados = {
+            p.pk: p
+            for p in Producto.objects.select_for_update()
+            .filter(pk__in=cantidades)
+            .order_by("pk")
+        }
+        lineas = armar_lineas(cantidades, bloqueados)  # revalida stock bajo bloqueo
+
+        totales = calcular_totales((l.subtotal for l in lineas), pct)
+        if totales.iva_pendiente:
+            raise ReglaPendiente("La regla de IVA aún no está definida")
+
+        pagos_resueltos = resolver_pagos(pagos, totales.total)
+
+        venta = Venta.objects.create(
+            vendedor=usuario,
+            subtotal=totales.subtotal,
+            descuento=totales.descuento,
+            iva=totales.iva,
+            total=totales.total,
+        )
+        DetalleVenta.objects.bulk_create(
+            [
+                DetalleVenta(
+                    venta=venta,
+                    producto=l.producto,
+                    cantidad=l.cantidad,
+                    precio_unitario=l.precio_unitario,
+                    subtotal=l.subtotal,
+                )
+                for l in lineas
+            ]
+        )
+        Pago.objects.bulk_create(
+            [
+                Pago(venta=venta, medio=medio, monto=monto, monto_entregado=entregado)
+                for medio, monto, entregado in pagos_resueltos
+            ]
+        )
+        _descontar_stock(cantidades)
+
+        total = venta.total
+        transaction.on_commit(lambda: integraciones.notificar_venta_finalizada(total))
+    return venta
+
+
+def anular_venta(venta, usuario, motivo):
+    """Anula por completo una venta y repone su stock, de forma atómica."""
+    if not es_admin(usuario):
+        raise SinPermiso("Solo un administrador puede anular ventas")
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise MotivoObligatorio("El motivo de la anulación es obligatorio")
+
+    with transaction.atomic():
+        # Se bloquea la venta para que dos anulaciones simultáneas no repongan dos veces.
+        venta = Venta.objects.select_for_update().get(pk=venta.pk)
+        if venta.esta_anulada:
+            raise VentaYaAnulada("La venta ya está anulada")
+
+        cantidades = {}
+        for d in venta.detalles.all():
+            cantidades[d.producto_id] = cantidades.get(d.producto_id, 0) + d.cantidad
+
+        # Bloqueo ordenado por ID, igual que en la venta.
+        list(
+            modelo_producto()
+            .objects.select_for_update()
+            .filter(pk__in=cantidades)
+            .order_by("pk")
+        )
+        _reponer_stock(cantidades)
+
+        venta.estado = Venta.Estado.ANULADA
+        venta.motivo_anulacion = motivo
+        venta.fecha_anulacion = timezone.now()
+        venta.anulada_por = usuario
+        venta.save(
+            update_fields=["estado", "motivo_anulacion", "fecha_anulacion", "anulada_por"]
+        )
+
+        datos = {"venta_id": venta.pk, "total": str(venta.total), "motivo": motivo}
+        transaction.on_commit(
+            lambda: integraciones.registrar_auditoria("venta_anulada", usuario, datos)
+        )
+    return venta

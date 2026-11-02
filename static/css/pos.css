@@ -30,3 +30,34 @@
 .pos-resumen dt input { width: 5rem; margin-left: .4rem; }
 .pos-total-et, .pos-total { font-size: 1.3rem; font-weight: 700; }
 .pos-aviso { font-size: .85rem; color: #555; margin: .5rem 0 0; }
+
+/* Botones, modal de cobro y pantallas de historial/detalle (módulo de ventas). */
+.pos-btn-cobrar { width: 100%; padding: .8rem; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+.pos-btn-cobrar:disabled { cursor: not-allowed; opacity: .5; }
+.pos-btn-sec { padding: .5rem .8rem; cursor: pointer; }
+.pos-btn-peligro { padding: .5rem .9rem; background: #b3261e; color: #fff; border: 0; cursor: pointer; }
+
+.pos-modal { border: 1px solid #888; padding: 1.25rem; width: min(30rem, 92vw); }
+.pos-modal::backdrop { background: rgba(0,0,0,.45); }
+.pos-modal h2 { margin-top: 0; }
+.pos-modal-total { font-size: 1.3rem; }
+.pos-pago { display: flex; gap: .5rem; margin-bottom: .5rem; }
+.pos-pago select, .pos-pago input { padding: .45rem; }
+.pos-pago input { flex: 1; min-width: 0; text-align: right; }
+.pos-modal-resumen { display: grid; grid-template-columns: 1fr auto; gap: .35rem .75rem; margin: 1rem 0; }
+.pos-modal-resumen dt, .pos-modal-resumen dd { margin: 0; }
+.pos-modal-resumen dd { text-align: right; }
+.pos-modal-acciones { display: flex; justify-content: flex-end; gap: .5rem; }
+.pos-modal-acciones .pos-btn-cobrar { width: auto; padding: .6rem 1rem; font-size: 1rem; }
+
+.hv { max-width: 62rem; margin: 0 auto; }
+.hv-filtros { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: 1rem; }
+.hv-filtros label { display: flex; flex-direction: column; font-size: .85rem; }
+.hv-paginas { display: flex; gap: 1rem; justify-content: center; margin: 1rem 0; }
+.hv-estado { font-size: .8rem; padding: .15rem .5rem; border-radius: 1rem; vertical-align: middle; background: #e6f4ea; color: #1e6b34; }
+.hv-estado-anulada { background: #fdecea; color: #8a1c13; }
+.hv-columnas { display: grid; grid-template-columns: 1fr 18rem; gap: 1.5rem; margin-top: 1rem; }
+@media (max-width: 700px) { .hv-columnas { grid-template-columns: 1fr; } }
+.hv-anular { margin: 1.25rem 0; padding: 1rem; border: 1px solid #f1aeb5; background: #fff8f7; }
+.hv-anular textarea { display: block; width: 100%; box-sizing: border-box; margin: .4rem 0 .6rem; }
+.pos-exito { margin-bottom: .75rem; padding: .6rem .8rem; background: #e6f4ea; color: #1e6b34; border: 1px solid #a8d5b5; }

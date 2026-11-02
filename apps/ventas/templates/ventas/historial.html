@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static ventas_extras %}
+
+{% block titulo %}Historial de ventas · Punto Aparte{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/pos.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<section class="hv">
+  <h1>Historial de ventas</h1>
+
+  {% if es_admin %}
+    <form method="get" class="hv-filtros">
+      <label>Desde <input type="date" name="desde" value="{{ filtros.desde|date:'Y-m-d' }}"></label>
+      <label>Hasta <input type="date" name="hasta" value="{{ filtros.hasta|date:'Y-m-d' }}"></label>
+      <label>Vendedor
+        <select name="vendedor">
+          <option value="">Todos</option>
+          {% for u in vendedores %}
+            <option value="{{ u.pk }}"{% if filtros.vendedor == u.pk|stringformat:"s" %} selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Estado
+        <select name="estado">
+          <option value="">Todos</option>
+          {% for valor, texto in estados %}
+            <option value="{{ valor }}"{% if filtros.estado == valor %} selected{% endif %}>{{ texto }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit">Filtrar</button>
+      <a href="{% url 'ventas:historial' %}">Limpiar</a>
+    </form>
+  {% else %}
+    <p class="pos-aviso">Se muestran tus ventas de hoy.</p>
+  {% endif %}
+
+  <table class="pos-tabla">
+    <thead>
+      <tr><th>N°</th><th>Fecha</th><th>Vendedor</th><th class="pos-num">Total</th><th>Estado</th></tr>
+    </thead>
+    <tbody>
+      {% for v in pagina %}
+        <tr>
+          <td><a href="{% url 'ventas:detalle' v.pk %}">#{{ v.pk }}</a></td>
+          <td>{{ v.creada|date:"d/m/Y H:i" }}</td>
+          <td>{{ v.vendedor.get_full_name|default:v.vendedor.username }}</td>
+          <td class="pos-num">{{ v.total|clp }}</td>
+          <td>{{ v.get_estado_display }}</td>
+        </tr>
+      {% empty %}
+        <tr class="pos-vacio"><td colspan="5">No hay ventas para mostrar.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if pagina.has_other_pages %}
+    <nav class="hv-paginas">
+      {% if pagina.has_previous %}<a href="?{{ consulta }}&page={{ pagina.previous_page_number }}">‹ Anterior</a>{% endif %}
+      <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+      {% if pagina.has_next %}<a href="?{{ consulta }}&page={{ pagina.next_page_number }}">Siguiente ›</a>{% endif %}
+    </nav>
+  {% endif %}
+
+  <p><a href="{% url 'ventas:pos' %}">← Volver al POS</a></p>
+</section>
+{% endblock %}

@@ -1,7 +1,11 @@
+from decimal import Decimal
+
 import pytest
 from django.contrib.auth import get_user_model
 
 from apps.inventario.models import Categoria, Producto
+from apps.ventas import reglas
+from apps.ventas.models import DetalleVenta, Pago, Venta
 
 
 @pytest.fixture
@@ -25,6 +29,11 @@ def vendedor(db):
 
 
 @pytest.fixture
+def otro_vendedor(db):
+    return get_user_model().objects.create_user("vendedor2", password="x", rol="vendedor")
+
+
+@pytest.fixture
 def admin_user(db):
     return get_user_model().objects.create_user("admin1", password="x", rol="admin")
 
@@ -33,3 +42,40 @@ def admin_user(db):
 def cliente_vendedor(client, vendedor):
     client.force_login(vendedor)
     return client
+
+
+@pytest.fixture
+def cliente_admin(admin_user):
+    from django.test import Client
+
+    c = Client()
+    c.force_login(admin_user)
+    return c
+
+
+@pytest.fixture
+def reglas_iva(monkeypatch):
+    """IVA definido SOLO para estas pruebas (19 %, precios con IVA incluido).
+
+    Es un valor de prueba explícito: la regla real del negocio sigue
+    pendiente en apps/ventas/reglas.py.
+    """
+    monkeypatch.setattr(reglas, "TASA_IVA", Decimal("0.19"))
+    monkeypatch.setattr(reglas, "PRECIOS_INCLUYEN_IVA", True)
+
+
+@pytest.fixture
+def venta_factory(db):
+    """Crea ventas directamente en la base (sin pasar por crear_venta)."""
+    def _crear(vendedor, producto, cantidad=1, total=None, **extra):
+        total = total if total is not None else producto.precio_venta * cantidad
+        venta = Venta.objects.create(
+            vendedor=vendedor, subtotal=total, descuento=0, iva=0, total=total, **extra
+        )
+        DetalleVenta.objects.create(
+            venta=venta, producto=producto, cantidad=cantidad,
+            precio_unitario=producto.precio_venta, subtotal=producto.precio_venta * cantidad,
+        )
+        Pago.objects.create(venta=venta, medio="tarjeta", monto=total)
+        return venta
+    return _crear

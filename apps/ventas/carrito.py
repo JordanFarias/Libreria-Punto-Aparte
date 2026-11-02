@@ -59,12 +59,11 @@ def _entero_positivo(valor):
     return valor
 
 
-def validar_items(items):
-    """Valida ``[{"producto_id": int, "cantidad": int}, ...]`` contra la base.
+def normalizar_items(items):
+    """Valida la forma de ``[{"producto_id": int, "cantidad": int}, ...]``.
 
-    Suma las cantidades de un mismo producto repetido. No bloquea filas ni
-    descuenta stock: es una validación previa; ``crear_venta`` vuelve a
-    comprobar el stock bajo bloqueo. Devuelve una lista de ``LineaCarrito``.
+    Devuelve ``{producto_id: cantidad}`` sumando los productos repetidos.
+    No consulta la base de datos.
     """
     if not isinstance(items, list):
         raise CarritoInvalido("Carrito inválido")
@@ -80,13 +79,16 @@ def validar_items(items):
         if cantidad is None:
             raise CarritoInvalido("Cantidad inválida")
         cantidades[pid] = cantidades.get(pid, 0) + cantidad
+        if cantidades[pid] > MAX_CANTIDAD:
+            raise CarritoInvalido("Cantidad inválida")
+    return cantidades
 
-    if not cantidades:
-        return []
 
-    Producto = modelo_producto()
-    productos = {p.pk: p for p in Producto.objects.filter(pk__in=cantidades)}
+def armar_lineas(cantidades, productos):
+    """Construye las líneas a partir de productos ya cargados (con o sin bloqueo).
 
+    Verifica existencia, estado activo y stock, en orden ascendente de ID.
+    """
     lineas = []
     for pid in sorted(cantidades):
         producto = productos.get(pid)
@@ -98,3 +100,16 @@ def validar_items(items):
             raise StockInsuficiente(producto_id=pid)
         lineas.append(LineaCarrito(producto, cantidades[pid], producto.precio_venta))
     return lineas
+
+
+def validar_items(items):
+    """Validación previa (sin bloqueo) para el carrito del POS.
+
+    ``crear_venta`` repite la validación bajo ``select_for_update()``.
+    """
+    cantidades = normalizar_items(items)
+    if not cantidades:
+        return []
+    Producto = modelo_producto()
+    productos = {p.pk: p for p in Producto.objects.filter(pk__in=cantidades)}
+    return armar_lineas(cantidades, productos)

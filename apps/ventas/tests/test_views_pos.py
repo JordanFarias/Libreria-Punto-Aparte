@@ -45,15 +45,35 @@ def test_api_buscar_solo_get(cliente_vendedor):
     assert cliente_vendedor.post(reverse("ventas:api_buscar_producto")).status_code == 405
 
 
-def test_calcular_ok_con_descuento(cliente_vendedor, crear_producto):
+def test_calcular_ok_con_descuento(cliente_admin, crear_producto):
     p = crear_producto(precio=10000, stock=5)
-    r = post_json(cliente_vendedor, reverse("ventas:api_calcular_carrito"),
+    r = post_json(cliente_admin, reverse("ventas:api_calcular_carrito"),
                   {"items": [{"producto_id": p.pk, "cantidad": 2}], "descuento_pct": "10"})
     d = r.json()
     assert r.status_code == 200
     assert (d["subtotal"], d["descuento"]) == ("20000", "2000")
     assert d["iva"] is None and d["total"] is None and d["iva_pendiente"] is True
     assert d["lineas"][0]["subtotal"] == "20000"
+
+
+def test_calcular_descuento_solo_administrador(cliente_vendedor, crear_producto):
+    p = crear_producto()
+    r = post_json(cliente_vendedor, reverse("ventas:api_calcular_carrito"),
+                  {"items": [{"producto_id": p.pk, "cantidad": 1}], "descuento_pct": "10"})
+    assert r.status_code == 403
+    assert r.json()["error"] == "Solo un administrador puede aplicar descuentos"
+    # Un descuento de 0 sí lo puede enviar cualquier vendedor.
+    r0 = post_json(cliente_vendedor, reverse("ventas:api_calcular_carrito"),
+                   {"items": [{"producto_id": p.pk, "cantidad": 1}], "descuento_pct": "0"})
+    assert r0.status_code == 200
+
+
+def test_pos_descuento_deshabilitado_para_vendedor(cliente_vendedor, client, admin_user):
+    html = cliente_vendedor.get(reverse("ventas:pos")).content.decode()
+    assert 'id="pos-descuento-pct"' in html and "disabled" in html.split('id="pos-descuento-pct"')[1][:200]
+    client.force_login(admin_user)
+    html_admin = client.get(reverse("ventas:pos")).content.decode()
+    assert "disabled" not in html_admin.split('id="pos-descuento-pct"')[1][:200]
 
 
 def test_calcular_ignora_precio_enviado_por_el_cliente(cliente_vendedor, crear_producto):
@@ -95,7 +115,9 @@ def test_calcular_carrito_vacio(cliente_vendedor):
 
 def test_calcular_exige_login_y_csrf(vendedor):
     anonimo = Client(enforce_csrf_checks=True)
-    assert post_json(anonimo, reverse("ventas:api_calcular_carrito"), {"items": []}).status_code == 403
+    # El middleware de login del proyecto redirige antes de llegar a la vista.
+    r = post_json(anonimo, reverse("ventas:api_calcular_carrito"), {"items": []})
+    assert r.status_code == 302 and "login" in r["Location"]
     con_sesion = Client(enforce_csrf_checks=True)
     con_sesion.force_login(vendedor)
     assert post_json(con_sesion, reverse("ventas:api_calcular_carrito"), {"items": []}).status_code == 403

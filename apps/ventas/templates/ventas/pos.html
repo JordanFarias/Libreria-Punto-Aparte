@@ -10,7 +10,8 @@
 {% block contenido %}
 <section id="pos" class="pos"
          data-url-buscar="{% url 'ventas:api_buscar_producto' %}"
-         data-url-calcular="{% url 'ventas:api_calcular_carrito' %}">
+         data-url-calcular="{% url 'ventas:api_calcular_carrito' %}"
+         data-url-cobrar="{% url 'ventas:api_cobrar' %}">
   {% csrf_token %}
 
   <div class="pos-principal">
@@ -44,7 +45,7 @@
       <dt>Subtotal</dt><dd id="pos-subtotal">$0</dd>
       <dt>
         <label for="pos-descuento-pct">Descuento (%)</label>
-        <input id="pos-descuento-pct" type="number" min="0" max="100" step="0.01" value="0" inputmode="decimal">
+        <input id="pos-descuento-pct" type="number" min="0" max="100" step="0.01" value="0" inputmode="decimal"{% if not puede_descontar %} disabled title="Solo un administrador puede aplicar descuentos"{% endif %}>
       </dt>
       <dd id="pos-descuento">$0</dd>
       <dt>IVA</dt><dd id="pos-iva">$0</dd>
@@ -53,8 +54,31 @@
     <p id="pos-aviso-iva" class="pos-aviso" hidden>
       La regla de IVA aún no está definida; el total no se puede calcular.
     </p>
-    <p class="pos-aviso">Atajos: Enter agrega · F2 cambia la cantidad · Supr quita la línea seleccionada.</p>
+    <button id="pos-cobrar" type="button" class="pos-btn-cobrar" disabled>Cobrar (F4)</button>
+    <p class="pos-aviso">Atajos: Enter agrega · F2 cambia la cantidad · Supr quita la línea · F4 cobra.</p>
+    <p class="pos-aviso"><a href="{% url 'ventas:historial' %}">Historial de ventas</a></p>
   </aside>
+
+  <dialog id="pos-modal" class="pos-modal" aria-labelledby="pos-modal-titulo">
+    <h2 id="pos-modal-titulo">Cobrar venta</h2>
+    <p class="pos-modal-total">Total: <strong id="pos-modal-total">$0</strong></p>
+
+    <div id="pos-pagos"></div>
+    <button type="button" id="pos-agregar-pago" class="pos-btn-sec">+ Agregar medio de pago</button>
+
+    <dl class="pos-modal-resumen">
+      <dt>Pagado</dt><dd id="pos-pagado">$0</dd>
+      <dt>Pendiente</dt><dd id="pos-pendiente">$0</dd>
+      <dt>Vuelto</dt><dd id="pos-vuelto">$0</dd>
+    </dl>
+
+    <div id="pos-modal-error" class="pos-error" role="alert" hidden></div>
+
+    <div class="pos-modal-acciones">
+      <button type="button" id="pos-modal-cancelar" class="pos-btn-sec">Cancelar (Esc)</button>
+      <button type="button" id="pos-modal-confirmar" class="pos-btn-cobrar" disabled>Confirmar cobro</button>
+    </div>
+  </dialog>
 </section>
 {% endblock %}
 

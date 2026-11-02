@@ -14,7 +14,9 @@ TASA_IVA = None
 
 # True si ``Producto.precio_venta`` ya incluye IVA; False si es precio neto.
 # None = no definido.
-PRECIOS_INCLUYEN_IVA = None
+# Provisional: según el equipo, el precio de Producto ya incluye IVA
+# (pendiente de confirmación final).
+PRECIOS_INCLUYEN_IVA = True
 
 # Los precios están en pesos chilenos, sin decimales. Redondeo supuesto de los
 # importes calculados (descuento e IVA); a confirmar por el equipo.

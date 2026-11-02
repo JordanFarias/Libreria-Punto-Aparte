@@ -6,6 +6,7 @@
 
   var URL_BUSCAR = raiz.dataset.urlBuscar;
   var URL_CALCULAR = raiz.dataset.urlCalcular;
+  var URL_COBRAR = raiz.dataset.urlCobrar;
 
   var elBuscador = document.getElementById("pos-buscador");
   var elSugerencias = document.getElementById("pos-sugerencias");
@@ -17,6 +18,15 @@
   var elIva = document.getElementById("pos-iva");
   var elTotal = document.getElementById("pos-total");
   var elAvisoIva = document.getElementById("pos-aviso-iva");
+  var elCobrar = document.getElementById("pos-cobrar");
+  var elModal = document.getElementById("pos-modal");
+  var elPagos = document.getElementById("pos-pagos");
+  var elModalTotal = document.getElementById("pos-modal-total");
+  var elPagado = document.getElementById("pos-pagado");
+  var elPendiente = document.getElementById("pos-pendiente");
+  var elVuelto = document.getElementById("pos-vuelto");
+  var elModalError = document.getElementById("pos-modal-error");
+  var elConfirmar = document.getElementById("pos-modal-confirmar");
 
   var formatoCLP = new Intl.NumberFormat("es-CL", {
     style: "currency",
@@ -32,6 +42,8 @@
   var cola = Promise.resolve(); // serializa las operaciones (escáner rápido)
   var sugerencias = [];
   var sugerenciaActiva = -1;
+  var pagos = []; // [{medio, monto}] del modal de cobro (monto como texto)
+  var cobrando = false;
 
   // ---------- utilidades ----------
 
@@ -52,6 +64,8 @@
   function limpiarError() {
     elError.hidden = true;
     elError.textContent = "";
+    var exito = document.getElementById("pos-exito");
+    if (exito) exito.hidden = true;
   }
 
   function enfocarBuscador() {
@@ -210,6 +224,7 @@
     elIva.textContent = dinero(totales.iva);
     elTotal.textContent = dinero(totales.total);
     elAvisoIva.hidden = !totales.iva_pendiente;
+    elCobrar.disabled = !(lineas.length && totales.total !== null);
     elDescuentoPct.value = descuentoPct;
 
     document.dispatchEvent(
@@ -284,6 +299,180 @@
         mostrarError(e.message);
         elBuscador.select();
       });
+  }
+
+  // ---------- cobro ----------
+
+  var MEDIOS = [
+    ["efectivo", "Efectivo"],
+    ["tarjeta", "Tarjeta"],
+    ["transferencia", "Transferencia"],
+  ];
+
+  function entero(texto) {
+    var t = String(texto).trim();
+    return /^\d+$/.test(t) && Number(t) > 0 ? Number(t) : null;
+  }
+
+  // Misma regla que el servidor (resolver_pagos), solo para orientar al cajero:
+  // el servidor vuelve a validar todo.
+  function evaluarPagos() {
+    var total = Number(totales.total);
+    var efectivo = 0, otros = 0, suma = 0, hayInvalido = false;
+    pagos.forEach(function (p) {
+      var m = entero(p.monto);
+      if (m === null) { hayInvalido = true; return; }
+      suma += m;
+      if (p.medio === "efectivo") efectivo += m; else otros += m;
+    });
+    var r = { total: total, suma: suma, pendiente: Math.max(0, total - suma),
+              vuelto: 0, valido: false, mensaje: "" };
+    if (!pagos.length || hayInvalido) {
+      r.mensaje = "Ingresa montos enteros mayores que cero.";
+    } else if (otros > total) {
+      r.mensaje = "Tarjeta y transferencia no pueden superar el total.";
+    } else if (efectivo === 0) {
+      r.valido = otros === total;
+      if (!r.valido) r.mensaje = "Pago insuficiente.";
+    } else if (otros === total) {
+      r.mensaje = "El efectivo no es necesario: el total ya está cubierto.";
+    } else if (efectivo < total - otros) {
+      r.mensaje = "Pago insuficiente.";
+    } else {
+      r.valido = true;
+      r.vuelto = efectivo - (total - otros);
+    }
+    if (r.valido) r.pendiente = 0;
+    return r;
+  }
+
+  function recalcularPagos() {
+    var r = evaluarPagos();
+    elPagado.textContent = dinero(r.suma);
+    elPendiente.textContent = dinero(r.pendiente);
+    elVuelto.textContent = dinero(r.vuelto);
+    elConfirmar.disabled = !r.valido || cobrando;
+    if (!cobrando) {
+      if (r.mensaje && r.suma > 0) { elModalError.textContent = r.mensaje; elModalError.hidden = false; }
+      else { elModalError.hidden = true; elModalError.textContent = ""; }
+    }
+    return r;
+  }
+
+  function dibujarPagos(enfocarUltimo) {
+    elPagos.textContent = "";
+    pagos.forEach(function (p, i) {
+      var fila = el("div", "pos-pago");
+      var sel = el("select");
+      sel.setAttribute("aria-label", "Medio de pago");
+      MEDIOS.forEach(function (m) {
+        var op = el("option", null, m[1]);
+        op.value = m[0];
+        if (m[0] === p.medio) op.selected = true;
+        sel.appendChild(op);
+      });
+      sel.addEventListener("change", function () { p.medio = sel.value; recalcularPagos(); });
+
+      var inp = el("input");
+      inp.type = "text";
+      inp.inputMode = "numeric";
+      inp.value = p.monto;
+      inp.setAttribute("aria-label", "Monto");
+      inp.addEventListener("input", function () { p.monto = inp.value; recalcularPagos(); });
+      inp.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") { ev.preventDefault(); if (!elConfirmar.disabled) confirmarCobro(); }
+      });
+
+      fila.appendChild(sel);
+      fila.appendChild(inp);
+      if (pagos.length > 1) {
+        var q = el("button", "pos-quitar", "✕");
+        q.type = "button";
+        q.setAttribute("aria-label", "Quitar este pago");
+        q.addEventListener("click", function () { pagos.splice(i, 1); dibujarPagos(); recalcularPagos(); });
+        fila.appendChild(q);
+      }
+      elPagos.appendChild(fila);
+    });
+    if (enfocarUltimo) {
+      var campos = elPagos.querySelectorAll("input");
+      if (campos.length) { campos[campos.length - 1].focus(); campos[campos.length - 1].select(); }
+    }
+  }
+
+  function abrirCobro() {
+    if (!lineas.length || totales.total === null || elModal.open) return;
+    pagos = [{ medio: "efectivo", monto: String(totales.total) }];
+    elModalTotal.textContent = dinero(totales.total);
+    elModalError.hidden = true;
+    dibujarPagos(false);
+    recalcularPagos();
+    elModal.showModal();
+    var campo = elPagos.querySelector("input");
+    if (campo) { campo.focus(); campo.select(); }
+  }
+
+  function cerrarCobro() {
+    if (elModal.open) elModal.close();
+    enfocarBuscador();
+  }
+
+  function mostrarExito(mensaje) {
+    var caja = document.getElementById("pos-exito");
+    if (!caja) {
+      caja = el("div", "pos-exito");
+      caja.id = "pos-exito";
+      caja.setAttribute("role", "status");
+      elError.parentNode.insertBefore(caja, elError);
+    }
+    caja.textContent = mensaje;
+    caja.hidden = false;
+  }
+
+  function confirmarCobro() {
+    var r = evaluarPagos();
+    if (!r.valido || cobrando) return;
+    cobrando = true; // evita doble envío
+    elConfirmar.disabled = true;
+    elModalError.hidden = true;
+
+    cola = cola.then(function () {
+      return fetch(URL_COBRAR, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": tokenCsrf() },
+        body: JSON.stringify({
+          items: itemsActuales(),
+          descuento_pct: descuentoPct,
+          pagos: pagos.map(function (p) { return { medio: p.medio, monto: Number(p.monto) }; }),
+        }),
+      })
+        .then(respuestaJson)
+        .then(function (venta) {
+          cobrando = false;
+          elModal.close();
+          limpiarError();
+          descuentoPct = "0";
+          lineas = [];
+          seleccionado = null;
+          return calcularEnServidor([], "0").then(function (vacio) {
+            totales = vacio;
+            dibujar();
+            mostrarExito("Venta #" + venta.venta_id + " registrada · Total " + dinero(venta.total) +
+              (Number(venta.vuelto) > 0 ? " · Vuelto " + dinero(venta.vuelto) : ""));
+            document.dispatchEvent(new CustomEvent("pos:venta-finalizada", { detail: venta }));
+            if (venta.boleta_url) window.open(venta.boleta_url, "_blank");
+            enfocarBuscador();
+          });
+        })
+        .catch(function (e) {
+          cobrando = false;
+          recalcularPagos();
+          elModalError.textContent = e.message;
+          elModalError.hidden = false;
+          if (e.fatal) elConfirmar.disabled = true;
+        });
+    });
   }
 
   // ---------- eventos ----------
@@ -382,7 +571,10 @@
   });
 
   document.addEventListener("keydown", function (ev) {
-    if (ev.key === "F2") {
+    if (ev.key === "F4") {
+      ev.preventDefault();
+      cola = cola.then(abrirCobro);
+    } else if (ev.key === "F2") {
       ev.preventDefault();
       if (!lineas.length) return;
       var id = seleccionado !== null ? seleccionado : lineas[lineas.length - 1].producto_id;
@@ -398,6 +590,17 @@
       quitar(seleccionado);
     }
   });
+
+  elCobrar.addEventListener("click", function () { cola = cola.then(abrirCobro); });
+  document.getElementById("pos-agregar-pago").addEventListener("click", function () {
+    var r = evaluarPagos();
+    pagos.push({ medio: "tarjeta", monto: r.pendiente > 0 ? String(r.pendiente) : "" });
+    dibujarPagos(true);
+    recalcularPagos();
+  });
+  document.getElementById("pos-modal-cancelar").addEventListener("click", cerrarCobro);
+  elConfirmar.addEventListener("click", confirmarCobro);
+  elModal.addEventListener("close", function () { if (!cobrando) enfocarBuscador(); });
 
   window.PosCarrito = {
     obtener: function () {
