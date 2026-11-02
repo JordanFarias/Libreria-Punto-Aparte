@@ -22,6 +22,9 @@
               <span class="topbar-nombre">{{ user.first_name|default:user.username }}</span>
               <span class="badge badge-admin">Administrador</span>
             </span>
+            <a href="{% url 'usuarios:mi_cuenta_password' %}" class="topbar-cuenta">
+              {% include "componentes/icono.html" with nombre="usuarios" %} Mi cuenta
+            </a>
             <form method="post" action="{% url 'usuarios:logout' %}">
               {% csrf_token %}
               <button type="submit" class="btn btn-secundario btn-chico">

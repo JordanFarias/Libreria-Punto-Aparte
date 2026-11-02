@@ -19,6 +19,9 @@
   <div class="navbar-vendedor-usuario">
     <span class="topbar-nombre">{{ user.first_name|default:user.username }}</span>
     <span class="badge badge-vendedor">Cajero</span>
+    <a href="{% url 'usuarios:mi_cuenta_password' %}" class="enlace-claro">
+      {% include "componentes/icono.html" with nombre="usuarios" %} Mi cuenta
+    </a>
     <form method="post" action="{% url 'usuarios:logout' %}">
       {% csrf_token %}
       <button type="submit" class="btn btn-claro btn-chico">
