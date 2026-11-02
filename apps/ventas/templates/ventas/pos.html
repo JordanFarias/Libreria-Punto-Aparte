@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Punto de Venta · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Punto de Venta{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/pos.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="pos-contenedor">
+  <div class="encabezado">
+    <h2>Punto de Venta (POS)</h2>
+    <p class="texto-suave">Módulo habilitado para Darek. La maqueta visual completa de estados se integra en el Bloque C.</p>
+  </div>
+</div>
+{% endblock %}

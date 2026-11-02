@@ -1,8 +1,32 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="UTF-8"><title>Error · Punto Aparte</title></head>
-<body style="font-family: sans-serif; text-align: center; padding: 3rem;">
-  <h1>Ocurrió un error inesperado</h1>
-  <p>Avisa al administrador y vuelve a intentar.</p>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Error del servidor · Punto Aparte</title>
+  <style>
+    @font-face { font-family: "Poppins"; font-weight: 600; font-display: swap; src: url("/static/fonts/poppins-latin-600-normal.woff2") format("woff2"); }
+    @font-face { font-family: "Poppins"; font-weight: 700; font-display: swap; src: url("/static/fonts/poppins-latin-700-normal.woff2") format("woff2"); }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0B3A75;
+           font-family: "Poppins", "Inter", "Segoe UI", system-ui, sans-serif; color: #1E293B; }
+    body::before { content: ""; position: fixed; top: 4%; right: 3.5%; width: 72px; height: 72px;
+                   border-radius: 50%; background: #D32F2F; }
+    .tarjeta { width: min(470px, 92vw); padding: 3rem 3rem 2.5rem; background: #fff; border-radius: 18px;
+               text-align: center; box-shadow: 0 16px 48px rgba(0,0,0,.28); }
+    .codigo { margin: 0; font-size: 6rem; font-weight: 700; line-height: 1; color: #0B3A75; }
+    h1 { margin: .75rem 0 .4rem; font-size: 1.35rem; }
+    p { margin: 0 0 1.75rem; color: #64748B; }
+    a { display: inline-block; padding: .8rem 1.6rem; border-radius: 999px; background: #0B3A75; color: #fff;
+        font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <section class="tarjeta">
+    <p class="codigo">500</p>
+    <h1>Error del servidor</h1>
+    <p>Ocurrió un problema en el servidor. Avisa al administrador e intenta de nuevo.</p>
+    <a href="/">Reintentar</a>
+  </section>
 </body>
 </html>

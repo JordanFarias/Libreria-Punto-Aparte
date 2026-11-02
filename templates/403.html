@@ -1,9 +1,14 @@
 {% extends "base.html" %}
 {% block titulo %}Sin permiso · Punto Aparte{% endblock %}
+{% block body_class %}fondo-azul{% endblock %}
+{% block navbar %}{% endblock %}
+{% block mensajes %}{% endblock %}
+
 {% block contenido %}
-<section class="pagina-error">
-  <h1>No tienes permiso para entrar aquí</h1>
-  <p class="texto-suave">Esta sección es solo para administradores.</p>
-  <a class="btn btn-primario" href="{% url 'usuarios:inicio' %}">Volver al inicio</a>
+<section class="tarjeta-centrada error-pagina">
+  <p class="error-codigo">403</p>
+  <h1>Acceso restringido</h1>
+  <p>No tienes permisos para ver esta sección.</p>
+  <a class="btn-pildora" href="{% url 'usuarios:inicio' %}">Volver al inicio</a>
 </section>
 {% endblock %}
