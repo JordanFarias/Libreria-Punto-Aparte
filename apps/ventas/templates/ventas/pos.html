@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Punto de Venta · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Punto de Venta{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/pos.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="pos-contenedor" data-pos-contenedor>
+  <!-- Columna izquierda: buscador y catálogo -->
+  <section class="pos-catalogo">
+    <div class="pos-buscador">
+      <input type="search" data-pos-buscar aria-label="Buscar producto"
+             autocomplete="off" spellcheck="false"
+             placeholder="Escanea el código o busca por nombre / SKU (F1)">
+      <p class="pos-ayuda texto-suave">
+        F1 buscar · F2 cambiar cantidad · F12 cobrar · Esc limpiar
+      </p>
+    </div>
+    <div class="pos-resultados" data-pos-resultados></div>
+  </section>
+
+  <!-- Columna derecha: ticket y totales -->
+  <aside class="pos-ticket" data-pos-ticket>
+    <header class="pos-ticket-cabecera">
+      <span>Venta actual</span>
+      <span class="badge badge-info" data-pos-contador>0 productos</span>
+    </header>
+
+    <div class="pos-ticket-cuerpo" data-pos-lineas></div>
+
+    <footer class="pos-ticket-pie">
+      <p class="pos-total-linea"><span>Total <small>(IVA incluido)</small></span></p>
+      <p class="pos-total" data-pos-total>$0</p>
+      <div class="pos-acciones">
+        <button type="button" class="btn btn-secundario" data-pos-cancelar>
+          Cancelar venta (Esc)
+        </button>
+        <button type="button" class="btn btn-acento" data-pos-cobrar data-abrir-modal="pos-modal-cobro" disabled>
+          Cobrar F12
+        </button>
+      </div>
+    </footer>
+  </aside>
+</div>
+
+<!-- Modal de cobro -->
+<div class="modal-telon pos-modal-cobro-telon" id="pos-modal-cobro" hidden
+     role="dialog" aria-modal="true" aria-labelledby="pos-cobro-titulo">
+  <div class="modal pos-modal">
+    <div class="modal-cabecera">
+      <h3 class="modal-titulo pos-titulo-cobro" id="pos-cobro-titulo">
+        Cobrar venta
+        <small class="pos-cobro-total" data-pos-cobro-total>$0</small>
+      </h3>
+      <button type="button" class="modal-cerrar" data-cerrar-modal aria-label="Cerrar modal">&times;</button>
+    </div>
+
+    <div class="modal-cuerpo">
+      <div class="pos-cobro-fila">
+        <label class="pos-cobro-etiqueta" for="pos-recibido">Efectivo recibido</label>
+        <input type="number" id="pos-recibido" min="0" step="50"
+               inputmode="numeric" placeholder="0" data-pos-recibido>
+        <p class="pos-cobro-vuelto" data-pos-vuelto></p>
+      </div>
+
+      <div class="pos-cobro-rapido">
+        <button type="button" class="btn btn-secundario btn-chico" data-pos-monto="exacto">Monto exacto</button>
+        <button type="button" class="btn btn-secundario btn-chico" data-pos-monto="5000">$5.000</button>
+        <button type="button" class="btn btn-secundario btn-chico" data-pos-monto="10000">$10.000</button>
+        <button type="button" class="btn btn-secundario btn-chico" data-pos-monto="20000">$20.000</button>
+      </div>
+
+      <div class="pos-cobro-medios">
+        <button type="button" class="btn btn-primario" data-pos-medio>Confirmar Efectivo</button>
+        <button type="button" class="btn btn-primario" data-pos-medio>Confirmar Tarjeta</button>
+        <button type="button" class="btn btn-primario" data-pos-medio>Confirmar Transferencia</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Estado venta finalizada -->
+<div class="pos-gracias" hidden role="status" data-pos-gracias>
+  <div class="pos-gracias-panel">
+    <span class="pos-gracias-punto"></span>
+    <h2>¡Gracias por su compra!</h2>
+    <p class="pos-gracias-total" data-pos-gracias-total>$0</p>
+    <button type="button" class="btn-pildora" data-pos-gracias-listo>Volver a la caja</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>window.__POS_ESTADO_INICIAL = "{{ estado|escapejs }}";</script>
+<script src="{% static 'js/pos.js' %}"></script>
+{% endblock %}

@@ -5,24 +5,55 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}Punto Aparte{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
   <link rel="stylesheet" href="{% static 'css/base.css' %}">
   {% block extra_css %}{% endblock %}
 </head>
-<body class="{% block body_class %}{% endblock %}">
-  {% block navbar %}{% include "componentes/navbar.html" %}{% endblock %}
+<body class="{% block body_class %}{% if user.is_authenticated %}{% if user.es_admin %}layout-admin{% else %}layout-vendedor{% endif %}{% endif %}{% endblock %}">
+  {% block navbar %}
+    {% if user.is_authenticated %}
+      {% if user.es_admin %}
+        {% include "componentes/sidebar.html" %}
+        <header class="topbar">
+          <h1 class="topbar-titulo">{% block titulo_pagina %}Inicio{% endblock %}</h1>
+          <div class="topbar-derecha">
+            <span class="topbar-reloj" data-reloj></span>
+            <span class="topbar-usuario">
+              <span class="topbar-nombre">{{ user.first_name|default:user.username }}</span>
+              <span class="badge badge-admin">Administrador</span>
+            </span>
+            <a href="{% url 'usuarios:mi_cuenta_password' %}" class="topbar-cuenta">
+              {% include "componentes/icono.html" with nombre="usuarios" %} Mi cuenta
+            </a>
+            <form method="post" action="{% url 'usuarios:logout' %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-secundario btn-chico">
+                {% include "componentes/icono.html" with nombre="salir" %} Salir
+              </button>
+            </form>
+          </div>
+        </header>
+      {% else %}
+        {% include "componentes/navbar_vendedor.html" %}
+      {% endif %}
+    {% endif %}
+  {% endblock %}
 
-  {% if messages %}
-    <div class="mensajes">
-      {% for m in messages %}
-        <div class="mensaje mensaje-{{ m.tags }}">{{ m }}</div>
-      {% endfor %}
-    </div>
-  {% endif %}
+  {% block mensajes %}
+    {% if messages %}
+      <div class="mensajes">
+        {% for m in messages %}
+          <div class="mensaje mensaje-{{ m.tags }}">{{ m }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endblock %}
 
   <main>
     {% block contenido %}{% endblock %}
   </main>
 
+  <script src="{% static 'js/base.js' %}"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

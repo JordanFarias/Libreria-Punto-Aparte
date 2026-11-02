@@ -20,7 +20,7 @@ class InactividadMiddleware:
             ultima = request.session.get(CLAVE_ACTIVIDAD)
             if ultima is not None and ahora - ultima > settings.INACTIVIDAD_MINUTOS * 60:
                 logout(request)
-                messages.info(request, "Tu sesión se cerró por inactividad. Ingresa de nuevo.")
+                messages.warning(request, "Tu sesión ha expirado por inactividad. Ingresa de nuevo.")
                 return redirect_to_login(request.get_full_path())
             if ultima is None or ahora - ultima > 30:
                 request.session[CLAVE_ACTIVIDAD] = ahora
