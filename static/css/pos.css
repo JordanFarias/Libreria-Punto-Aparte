@@ -241,9 +241,14 @@
   position: fixed;
   inset: 0;
   z-index: 1200;
+  background: rgba(11, 58, 117, 0.94);
+}
+.pos-gracias:not([hidden]) {
   display: grid;
   place-items: center;
-  background: rgba(11, 58, 117, 0.94);
+}
+.pos-gracias[hidden] {
+  display: none;
 }
 .pos-gracias-panel {
   display: flex;

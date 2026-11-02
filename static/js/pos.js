@@ -144,18 +144,41 @@
     btnCobrar.disabled = estado.items.length === 0;
   }
 
-  function limpiarVenta() {
+  /**
+   * Limpieza completa del POS: oculta las capas de cobro/gracias,
+   * vacía el carro, restablece totales a $0 y devuelve el foco al buscador.
+   * `omitirFoco` evita robar el foco durante la inicialización.
+   */
+  function reiniciarVenta(omitirFoco) {
+    gracias.setAttribute("hidden", "");
+    modalCobro.setAttribute("hidden", "");
+
     estado.items = [];
     estado.seleccionada = -1;
     estado.filtro = "";
+    buscar.value = "";
+
     cobroRecibido.value = "";
     cobroVuelto.textContent = "";
     cobroVuelto.classList.remove("falta");
+
     renderCarrito();
     renderCatalogo();
-    buscar.value = "";
-    buscar.focus();
+
+    if (!omitirFoco) {
+      buscar.focus();
+      moverCursorAlFinal();
+    }
   }
+
+  // Cursor al final del texto sin seleccionarlo: evita ciclos de
+  // seleccionar/des-seleccionar por focus + select() encadenados.
+  function moverCursorAlFinal() {
+    var fin = buscar.value.length;
+    if (fin) { buscar.setSelectionRange(fin, fin); }
+  }
+
+  function estaOculto(el) { return el.hasAttribute("hidden"); }
 
   // ---------- Cobro y estados finales ----------
   function calcularVuelto() {
@@ -169,14 +192,15 @@
 
   function cobrar() {
     if (!estado.items.length) { return; }
+    cobroRecibido.value = "";
+    cobroVuelto.textContent = "";
+    cobroVuelto.classList.remove("falta");
     modalCobro.setAttribute("hidden", "");
     graciasTotal.textContent = formato(total());
     gracias.removeAttribute("hidden");
-  }
-
-  function terminarGracias() {
-    gracias.setAttribute("hidden", "");
-    limpiarVenta();
+    buscar.value = "";
+    estado.filtro = "";
+    renderCatalogo();
   }
 
   // ---------- Eventos ----------
@@ -220,7 +244,7 @@
     if (input) { fijarCantidad(parseInt(input.dataset.fijar, 10), input.value); }
   });
 
-  btnCancelar.addEventListener("click", limpiarVenta);
+  btnCancelar.addEventListener("click", function () { reiniciarVenta(); });
   cobroRecibido.addEventListener("input", calcularVuelto);
   modalCobro.querySelectorAll("[data-pos-medio]").forEach(function (b) { b.addEventListener("click", cobrar); });
   document.querySelectorAll("[data-pos-monto]").forEach(function (b) {
@@ -229,14 +253,14 @@
       calcularVuelto();
     });
   });
-  btnGraciasListo.addEventListener("click", terminarGracias);
+  btnGraciasListo.addEventListener("click", function () { reiniciarVenta(); });
 
   // ---------- Atajos de teclado ----------
   document.addEventListener("keydown", function (e) {
     if (e.key === "F1") {
       e.preventDefault();
       buscar.focus();
-      buscar.select();
+      moverCursorAlFinal();
     } else if (e.key === "F2") {
       e.preventDefault();
       if (estado.items.length) {
@@ -246,10 +270,21 @@
       }
     } else if (e.key === "F12") {
       e.preventDefault();
-      if (estado.items.length) { modalCobro.removeAttribute("hidden"); cobroRecibido.focus(); calcularVuelto(); }
+      if (estado.items.length && estaOculto(gracias) && estaOculto(modalCobro)) {
+        cobroTotalEl.textContent = formato(total());
+        modalCobro.removeAttribute("hidden");
+        cobroRecibido.focus();
+        calcularVuelto();
+      }
     } else if (e.key === "Escape") {
-      var modalAbierto = document.querySelector(".modal-telon:not([hidden])");
-      if (!modalAbierto && buscar.value) {
+      e.preventDefault();
+      if (!estaOculto(gracias)) {
+        reiniciarVenta();
+      } else if (!estaOculto(modalCobro)) {
+        modalCobro.setAttribute("hidden", "");
+        buscar.focus();
+        moverCursorAlFinal();
+      } else if (buscar.value) {
         buscar.value = "";
         estado.filtro = "";
         renderCatalogo();
@@ -266,12 +301,22 @@
     } else if (nombre === "carrito" || nombre === "cobro" || nombre === "gracias") {
       agregar(1); agregar(3); agregar(3); agregar(6);
       renderCarrito();
-      if (nombre === "cobro") { modalCobro.removeAttribute("hidden"); cobroRecibido.value = "10000"; calcularVuelto(); }
-      if (nombre === "gracias") { modalCobro.setAttribute("hidden", ""); graciasTotal.textContent = formato(total()); gracias.removeAttribute("hidden"); }
+      if (nombre === "cobro") {
+        cobroTotalEl.textContent = formato(total());
+        modalCobro.removeAttribute("hidden");
+        cobroRecibido.value = "10000";
+        calcularVuelto();
+      }
+      if (nombre === "gracias") {
+        modalCobro.setAttribute("hidden", "");
+        graciasTotal.textContent = formato(total());
+        gracias.removeAttribute("hidden");
+      }
     }
   }
 
-  renderCarrito();
-  renderCatalogo();
+  // Arranque: el POS siempre parte en reposo/venta vacía; el estado "gracias"
+  // solo aparece al cobrar o con ?estado=gracias explícito en la URL.
+  reiniciarVenta(true);
   cargarDemo(window.__POS_ESTADO_INICIAL || "");
 })();
