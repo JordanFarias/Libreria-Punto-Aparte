@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Nuevo Usuario · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Gestión de Usuarios{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="tarjeta-formulario">
+  <div class="formulario-cabecera">
+    <div>
+      <h2>Nuevo Usuario</h2>
+      <p class="texto-suave">Ingresa los datos para crear una cuenta en el sistema.</p>
+    </div>
+    <a href="{% url 'usuarios:gestion' %}" class="btn btn-secundario btn-chico">Volver</a>
+  </div>
+
+  {% if form.non_field_errors %}
+    <div class="mensaje mensaje-error">{% for err in form.non_field_errors %}{{ err }}{% endfor %}</div>
+  {% endif %}
+
+  <form method="post" class="formulario-cuerpo">
+    {% csrf_token %}
+    <div class="formulario-grid">
+      <div class="campo">
+        <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+        {{ form.username }}
+        {% if form.username.errors %}<p class="error">{{ form.username.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.rol.id_for_label }}">{{ form.rol.label }}</label>
+        {{ form.rol }}
+        {% if form.rol.errors %}<p class="error">{{ form.rol.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+        {{ form.first_name }}
+        {% if form.first_name.errors %}<p class="error">{{ form.first_name.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
+        {{ form.last_name }}
+        {% if form.last_name.errors %}<p class="error">{{ form.last_name.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+        {{ form.password }}
+        {% if form.password.help_text %}<small class="texto-formulario">{{ form.password.help_text|safe }}</small>{% endif %}
+        {% if form.password.errors %}<p class="error">{{ form.password.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.confirmar_password.id_for_label }}">{{ form.confirmar_password.label }}</label>
+        {{ form.confirmar_password }}
+        {% if form.confirmar_password.errors %}<p class="error">{{ form.confirmar_password.errors.0 }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="formulario-acciones">
+      <a href="{% url 'usuarios:gestion' %}" class="btn btn-secundario">Cancelar</a>
+      <button type="submit" class="btn btn-primario">Crear Usuario</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

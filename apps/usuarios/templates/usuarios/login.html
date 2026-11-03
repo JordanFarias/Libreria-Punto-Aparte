@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Iniciar sesión · Punto Aparte{% endblock %}
+{% block body_class %}fondo-azul{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/usuarios.css' %}">{% endblock %}
+{% block navbar %}{% endblock %}
+{% block mensajes %}{% endblock %}
+
+{% block contenido %}
+<section class="tarjeta-login">
+<div class="login-contenido">
+  <p class="login-sistema">Sistema Punto Venta</p>
+  <h1 class="login-titulo">Iniciar Sesión</h1>
+
+  {% for m in messages %}
+    <div class="aviso {% if m.level_tag == 'warning' %}aviso-advertencia{% elif m.level_tag == 'error' %}aviso-error{% else %}aviso-info{% endif %}" role="alert">{{ m }}</div>
+  {% endfor %}
+  {% if form.errors %}
+    <div class="aviso aviso-error" role="alert">Usuario o contraseña incorrectos.</div>
+  {% endif %}
+
+  <form method="post" class="login-form" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="campo">
+      <label for="{{ form.username.id_for_label }}">Usuario</label>
+      {{ form.username }}
+    </div>
+    <div class="campo">
+      <label for="{{ form.password.id_for_label }}">Contraseña</label>
+      {{ form.password }}
+    </div>
+    <div class="acciones">
+      <button type="submit" class="btn-pildora">
+        Ingresar {% include "componentes/icono.html" with nombre="flecha" %}
+      </button>
+    </div>
+  </form>
+</div>
+
+  <p class="pie-tarjeta">Librería Punto Aparte v1.0</p>
+</section>
+{% endblock %}

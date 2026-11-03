@@ -1,0 +1,19 @@
+{% comment %}
+Componente contenedor de Barra de Filtros y Búsqueda.
+Uso:
+  {% include "componentes/barra_filtros.html" with placeholder="Buscar..." query_value=query url_limpiar=url_limpiar mostrar_limpiar=query %}
+{% endcomment %}
+<form method="get" action="" class="barra-filtros">
+  <div class="campo barra-filtros-buscar">
+    <input type="text" name="q" value="{{ query_value|default:'' }}" placeholder="{{ placeholder|default:'Buscar...' }}" autocomplete="off" autofocus>
+  </div>
+
+  <div class="barra-filtros-acciones">
+    <button type="submit" class="btn btn-primario btn-chico">
+      {% include "componentes/icono.html" with nombre="inicio" %} Buscar
+    </button>
+    {% if mostrar_limpiar %}
+      <a href="{{ url_limpiar|default:'?' }}" class="btn btn-secundario btn-chico">Limpiar</a>
+    {% endif %}
+  </div>
+</form>

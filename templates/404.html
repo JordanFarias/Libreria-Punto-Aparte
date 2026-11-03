@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}No encontrada · Punto Aparte{% endblock %}
+{% block body_class %}fondo-azul{% endblock %}
+{% block navbar %}{% endblock %}
+{% block mensajes %}{% endblock %}
+
+{% block contenido %}
+<section class="tarjeta-centrada error-pagina">
+  <p class="error-codigo">404</p>
+  <h1>Página no encontrada</h1>
+  <p>La página que buscas no existe o fue movida.</p>
+  <a class="btn-pildora" href="{% url 'usuarios:inicio' %}">Volver al inicio</a>
+</section>
+{% endblock %}

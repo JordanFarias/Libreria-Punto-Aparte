@@ -1,5 +1,10 @@
+"""URLs de la app auditoría."""
 from django.urls import path
+
+from . import views
 
 app_name = "auditoria"
 
-urlpatterns = []
+urlpatterns = [
+    path("", views.auditoria_lista, name="inicio"),
+]

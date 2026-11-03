@@ -1,0 +1,36 @@
+{% load static %}
+{% with ns=request.resolver_match.namespace vn=request.resolver_match.view_name %}
+<aside class="sidebar">
+  <a class="sidebar-logo" href="{% url 'usuarios:inicio' %}" aria-label="Punto Aparte, ir al inicio">
+    <img src="{% static 'img/logo.svg' %}" alt="Librería Punto Aparte">
+  </a>
+
+  <nav class="sidebar-menu" aria-label="Menú principal">
+    <a href="{% url 'usuarios:inicio' %}" class="{% if vn == 'usuarios:inicio' %}activo{% endif %}">
+      {% include "componentes/icono.html" with nombre="inicio" %} Inicio
+    </a>
+    <a href="/inventario/" class="{% if ns == 'inventario' %}activo{% endif %}">
+      {% include "componentes/icono.html" with nombre="inventario" %} Inventario
+    </a>
+    <a href="{% url 'ventas:pos' %}" class="{% if ns == 'ventas' %}activo{% endif %}">
+      {% include "componentes/icono.html" with nombre="caja" %} Punto de Venta
+    </a>
+    <a href="/usuarios/gestion/" class="{% if ns == 'usuarios' and vn != 'usuarios:inicio' and vn != 'usuarios:mi_cuenta_password' %}activo{% endif %}">
+      {% include "componentes/icono.html" with nombre="usuarios" %} Usuarios
+    </a>
+    <a href="/pantalla/admin/" class="{% if ns == 'pantalla' or ns == 'pantalla_admin' %}activo{% endif %}">
+      {% include "componentes/icono.html" with nombre="promociones" %} Promociones
+    </a>
+    <a href="/reportes/" class="{% if ns == 'reportes' %}activo{% endif %}">
+      {% include "componentes/icono.html" with nombre="reportes" %} Reportes
+    </a>
+    <a href="/auditoria/" class="{% if ns == 'auditoria' %}activo{% endif %}">
+      {% include "componentes/icono.html" with nombre="auditoria" %} Auditoría
+    </a>
+  </nav>
+
+  <p class="sidebar-pie">
+    <a href="{% url 'usuarios:mi_cuenta_password' %}">Mi cuenta</a>
+  </p>
+</aside>
+{% endwith %}

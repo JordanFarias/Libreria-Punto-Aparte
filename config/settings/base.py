@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -41,6 +42,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.usuarios.middleware.InactividadMiddleware",
+    "apps.usuarios.middleware.LoginRequeridoMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -121,3 +124,18 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# --- Usuarios y sesión ---
+LOGIN_URL = "usuarios:login"
+LOGIN_REDIRECT_URL = "usuarios:inicio"
+LOGOUT_REDIRECT_URL = "usuarios:login"
+INACTIVIDAD_MINUTOS = int(os.getenv("INACTIVIDAD_MINUTOS", "30"))
+
+# Rutas que se pueden abrir sin iniciar sesión
+RUTAS_PUBLICAS = [
+    "/usuarios/login/",
+    "/pantalla/cliente/",
+    "/pantalla/api/promociones/",
+    "/static/",
+    "/media/",
+]

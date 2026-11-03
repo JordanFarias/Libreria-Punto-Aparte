@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Editar Usuario · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Gestión de Usuarios{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="tarjeta-formulario">
+  <div class="formulario-cabecera">
+    <div>
+      <h2>Editar Usuario</h2>
+      <p class="texto-suave">Actualiza los datos de la cuenta <strong>{{ usuario.username }}</strong>.</p>
+    </div>
+    <a href="{% url 'usuarios:gestion' %}" class="btn btn-secundario btn-chico">Volver</a>
+  </div>
+
+  {% if form.non_field_errors %}
+    <div class="mensaje mensaje-error">{% for err in form.non_field_errors %}{{ err }}{% endfor %}</div>
+  {% endif %}
+
+  <form method="post" class="formulario-cuerpo">
+    {% csrf_token %}
+    <div class="formulario-grid">
+      <div class="campo">
+        <label for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+        {{ form.first_name }}
+        {% if form.first_name.errors %}<p class="error">{{ form.first_name.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
+        {{ form.last_name }}
+        {% if form.last_name.errors %}<p class="error">{{ form.last_name.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.rol.id_for_label }}">{{ form.rol.label }}</label>
+        {{ form.rol }}
+        {% if form.rol.errors %}<p class="error">{{ form.rol.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.is_active.id_for_label }}">Estado de la cuenta</label>
+        <div class="campo-casilla">
+          {{ form.is_active }}
+          <span>Usuario activo en el sistema</span>
+        </div>
+        {% if form.is_active.errors %}<p class="error">{{ form.is_active.errors.0 }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="aviso aviso-info">
+      Para cambiar la contraseña de esta cuenta usa la acción <strong>Contraseña</strong> en la lista de usuarios.
+    </div>
+
+    <div class="formulario-acciones">
+      <a href="{% url 'usuarios:gestion' %}" class="btn btn-secundario">Cancelar</a>
+      <button type="submit" class="btn btn-primario">Guardar Cambios</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
