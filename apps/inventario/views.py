@@ -8,19 +8,65 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.db import IntegrityError
 from django.db.models import F, Q
+from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from apps.auditoria.servicio import registrar_evento
 from apps.usuarios.permisos import ADMIN, VENDEDOR, rol_requerido
 
-from .forms import AjusteStockForm, ProductoForm
+from .forms import (
+    AjusteStockForm,
+    CategoriaForm,
+    MarcaForm,
+    ProductoForm,
+    ProveedorForm,
+)
 from .models import Categoria, Marca, Producto, Proveedor
 from .services import MOTIVOS_AJUSTE, ajustar_stock
 
 PRODUCTOS_POR_PAGINA = 20
 ESTADOS_VALIDOS = ("activo", "inactivo", "todos")
+CATALOGOS = {
+    "categoria": {
+        "modelo": Categoria,
+        "formulario": CategoriaForm,
+        "titulo": "Categorías",
+        "singular": "categoría",
+        "lista_url": "inventario:categoria_lista",
+        "crear_url": "inventario:categoria_crear",
+        "editar_url": "inventario:categoria_editar",
+        "toggle_url": "inventario:categoria_toggle_activo",
+        "eliminar_url": "inventario:categoria_eliminar",
+        "buscar": ("nombre", "descripcion"),
+    },
+    "marca": {
+        "modelo": Marca,
+        "formulario": MarcaForm,
+        "titulo": "Marcas",
+        "singular": "marca",
+        "lista_url": "inventario:marca_lista",
+        "crear_url": "inventario:marca_crear",
+        "editar_url": "inventario:marca_editar",
+        "toggle_url": "inventario:marca_toggle_activo",
+        "eliminar_url": "inventario:marca_eliminar",
+        "buscar": ("nombre",),
+    },
+    "proveedor": {
+        "modelo": Proveedor,
+        "formulario": ProveedorForm,
+        "titulo": "Proveedores",
+        "singular": "proveedor",
+        "lista_url": "inventario:proveedor_lista",
+        "crear_url": "inventario:proveedor_crear",
+        "editar_url": "inventario:proveedor_editar",
+        "toggle_url": "inventario:proveedor_toggle_activo",
+        "eliminar_url": "inventario:proveedor_eliminar",
+        "buscar": ("nombre", "rut", "telefono", "email"),
+    },
+}
 
 
 def _ip(request):
@@ -206,3 +252,131 @@ def producto_ajustar_stock(request, pk):
     return render(
         request, "inventario/ajuste_stock.html", {"form": form, "producto": producto}
     )
+
+
+def _catalogo_config(tipo):
+    config = CATALOGOS.get(tipo)
+    if config is None:
+        from django.http import Http404
+
+        raise Http404("Catálogo no encontrado")
+    return config
+
+
+@rol_requerido(ADMIN)
+def catalogo_lista(request, tipo):
+    config = _catalogo_config(tipo)
+    query = request.GET.get("q", "").strip()
+    estado = request.GET.get("estado", "activo")
+    if estado not in ESTADOS_VALIDOS:
+        estado = "activo"
+
+    items = config["modelo"].objects.all()
+    if tipo == "categoria":
+        items = items.select_related("categoria_padre")
+    if query:
+        filtro = Q()
+        for campo in config["buscar"]:
+            filtro |= Q(**{f"{campo}__icontains": query})
+        items = items.filter(filtro)
+    if estado == "activo":
+        items = items.filter(activo=True)
+    elif estado == "inactivo":
+        items = items.filter(activo=False)
+
+    pagina = Paginator(items, 30).get_page(request.GET.get("page", 1))
+    return render(
+        request,
+        "inventario/catalogo_lista.html",
+        {
+            "tipo": tipo,
+            "titulo": config["titulo"],
+            "singular": config["singular"],
+            "items": pagina,
+            "query": query,
+            "estado": estado,
+            "crear_url": config["crear_url"],
+            "lista_url": config["lista_url"],
+            "editar_url": config["editar_url"],
+            "toggle_url": config["toggle_url"],
+            "eliminar_url": config["eliminar_url"],
+        },
+    )
+
+
+@rol_requerido(ADMIN)
+def catalogo_guardar(request, tipo, pk=None):
+    config = _catalogo_config(tipo)
+    modelo = config["modelo"]
+    objeto = get_object_or_404(modelo, pk=pk) if pk else None
+    formulario = config["formulario"](request.POST or None, instance=objeto)
+    if request.method == "POST" and formulario.is_valid():
+        try:
+            objeto = formulario.save()
+        except IntegrityError:
+            formulario.add_error(None, "Ya existe un registro con esos datos.")
+        else:
+            accion = "editado" if pk else "creado"
+            registrar_evento(
+                f"{tipo}_{accion}",
+                request.user,
+                {"id": objeto.pk, "nombre": objeto.nombre},
+                ip=_ip(request),
+            )
+            messages.success(request, f"{config['singular'].capitalize()} «{objeto.nombre}» guardado.")
+            return redirect(config["lista_url"])
+
+    return render(
+        request,
+        "inventario/catalogo_form.html",
+        {
+            "tipo": tipo,
+            "titulo": config["titulo"],
+            "singular": config["singular"],
+            "form": formulario,
+            "objeto": objeto,
+            "lista_url": config["lista_url"],
+        },
+    )
+
+
+@rol_requerido(ADMIN)
+@require_POST
+def catalogo_toggle_activo(request, tipo, pk):
+    config = _catalogo_config(tipo)
+    objeto = get_object_or_404(config["modelo"], pk=pk)
+    objeto.activo = not objeto.activo
+    objeto.save(update_fields=["activo"])
+    estado_texto = "activado" if objeto.activo else "desactivado"
+    registrar_evento(
+        f"{tipo}_{estado_texto}",
+        request.user,
+        {"id": objeto.pk, "nombre": objeto.nombre},
+        ip=_ip(request),
+    )
+    messages.success(request, f"{config['singular'].capitalize()} «{objeto.nombre}» {estado_texto}.")
+    return redirect(config["lista_url"])
+
+
+@rol_requerido(ADMIN)
+@require_POST
+def catalogo_eliminar(request, tipo, pk):
+    config = _catalogo_config(tipo)
+    objeto = get_object_or_404(config["modelo"], pk=pk)
+    nombre = objeto.nombre
+    try:
+        objeto.delete()
+    except ProtectedError:
+        messages.error(
+            request,
+            f"No se puede eliminar «{nombre}» porque tiene productos o subcategorías asociados. Desactívalo en su lugar.",
+        )
+    else:
+        registrar_evento(
+            f"{tipo}_eliminado",
+            request.user,
+            {"id": pk, "nombre": nombre},
+            ip=_ip(request),
+        )
+        messages.success(request, f"{config['singular'].capitalize()} «{nombre}» eliminado.")
+    return redirect(config["lista_url"])

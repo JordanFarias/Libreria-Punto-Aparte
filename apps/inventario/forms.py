@@ -174,3 +174,106 @@ class AjusteStockForm(forms.Form):
                 except ValidationError as exc:
                     self.add_error("cantidad", exc)
         return datos
+
+
+class CategoriaForm(forms.ModelForm):
+    class Meta:
+        model = Categoria
+        fields = ("nombre", "descripcion", "categoria_padre", "activo")
+        labels = {
+            "nombre": "Nombre *",
+            "descripcion": "Descripción",
+            "categoria_padre": "Categoría superior",
+            "activo": "Categoría activa",
+        }
+        widgets = {
+            "nombre": forms.TextInput(attrs={"maxlength": 100}),
+            "descripcion": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        queryset = Categoria.objects.filter(activo=True)
+        if self.instance.pk:
+            descendientes = set()
+            nivel = {self.instance.pk}
+            while nivel:
+                hijos = set(
+                    Categoria.objects.filter(categoria_padre_id__in=nivel)
+                    .values_list("pk", flat=True)
+                )
+                hijos -= descendientes
+                descendientes.update(hijos)
+                nivel = hijos
+            queryset = Categoria.objects.filter(
+                Q(activo=True) | Q(pk=self.instance.categoria_padre_id)
+            ).exclude(pk=self.instance.pk).exclude(pk__in=descendientes)
+        self.fields["categoria_padre"].queryset = queryset.order_by("nombre")
+        self.fields["categoria_padre"].empty_label = "Sin categoría superior"
+
+    def clean_nombre(self):
+        return re.sub(r"\s+", " ", self.cleaned_data["nombre"]).strip()
+
+    def clean(self):
+        datos = super().clean()
+        nombre = datos.get("nombre")
+        padre = datos.get("categoria_padre")
+        if not nombre:
+            return datos
+        duplicados = Categoria.objects.filter(nombre__iexact=nombre)
+        duplicados = (
+            duplicados.filter(categoria_padre=padre)
+            if padre
+            else duplicados.filter(categoria_padre__isnull=True)
+        )
+        if self.instance.pk:
+            duplicados = duplicados.exclude(pk=self.instance.pk)
+        if duplicados.exists():
+            self.add_error("nombre", "Ya existe una categoría con ese nombre en ese nivel.")
+        return datos
+
+
+class MarcaForm(forms.ModelForm):
+    class Meta:
+        model = Marca
+        fields = ("nombre", "activo")
+        labels = {"nombre": "Nombre *", "activo": "Marca activa"}
+
+    def clean_nombre(self):
+        nombre = re.sub(r"\s+", " ", self.cleaned_data["nombre"]).strip()
+        duplicados = Marca.objects.filter(nombre__iexact=nombre)
+        if self.instance.pk:
+            duplicados = duplicados.exclude(pk=self.instance.pk)
+        if duplicados.exists():
+            raise ValidationError("Ya existe una marca con ese nombre.")
+        return nombre
+
+
+class ProveedorForm(forms.ModelForm):
+    class Meta:
+        model = Proveedor
+        fields = ("nombre", "rut", "telefono", "email", "direccion", "activo")
+        labels = {
+            "nombre": "Nombre o razón social *",
+            "rut": "RUT",
+            "telefono": "Teléfono",
+            "email": "Correo electrónico",
+            "direccion": "Dirección",
+            "activo": "Proveedor activo",
+        }
+        widgets = {"direccion": forms.TextInput(attrs={"maxlength": 200})}
+
+    def clean_nombre(self):
+        nombre = re.sub(r"\s+", " ", self.cleaned_data["nombre"]).strip()
+        duplicados = Proveedor.objects.filter(nombre__iexact=nombre)
+        if self.instance.pk:
+            duplicados = duplicados.exclude(pk=self.instance.pk)
+        if duplicados.exists():
+            raise ValidationError("Ya existe un proveedor con ese nombre.")
+        return nombre
+
+    def clean_rut(self):
+        return (self.cleaned_data.get("rut") or "").strip().upper()
+
+    def clean_telefono(self):
+        return (self.cleaned_data.get("telefono") or "").strip()
