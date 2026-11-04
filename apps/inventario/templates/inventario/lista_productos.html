@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Inventario · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Inventario{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/inventario.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="encabezado encabezado-acciones">
+  <div>
+    <h2>Gestión de Inventario</h2>
+    <p class="texto-suave">
+      {% if user.es_admin %}Administra el catálogo, los precios y las existencias.{% else %}Consulta de productos y existencias.{% endif %}
+    </p>
+  </div>
+  {% if user.es_admin %}
+  <a href="{% url 'inventario:producto_crear' %}" class="btn btn-primario btn-chico">
+    {% include "componentes/icono.html" with nombre="mas" %} Nuevo producto
+  </a>
+  {% endif %}
+</div>
+
+<!-- Tarjetas de resumen -->
+<div class="kpi-grid">
+  <div class="kpi">
+    <div class="kpi-icono">{% include "componentes/icono.html" with nombre="inventario" %}</div>
+    <div>
+      <p class="kpi-etiqueta">Productos activos</p>
+      <p class="kpi-valor">{{ productos_activos }}</p>
+      <p class="kpi-detalle">En catálogo disponible</p>
+    </div>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi-icono {% if stock_bajo_count > 0 %}rojo{% endif %}">{% include "componentes/icono.html" with nombre="alerta" %}</div>
+    <div>
+      <p class="kpi-etiqueta">Stock bajo o agotado</p>
+      <p class="kpi-valor">{{ stock_bajo_count }}</p>
+      <p class="kpi-detalle">
+        <a href="?stock_bajo=1">Ver solo estos productos</a>
+      </p>
+    </div>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi-icono">{% include "componentes/icono.html" with nombre="boleta" %}</div>
+    <div>
+      <p class="kpi-etiqueta">Clasificación</p>
+      <p class="kpi-valor">{{ categorias_count }} <small>categorías</small> / {{ marcas_count }} <small>marcas</small></p>
+      <p class="kpi-detalle">{{ proveedores_count }} proveedores registrados</p>
+    </div>
+  </div>
+</div>
+
+{% if user.es_admin %}
+<!-- Mantenedores que aún se gestionan desde el panel de Django -->
+<h3 class="seccion-titulo">Categorías, marcas y proveedores</h3>
+<div class="accesos">
+  <div class="tarjeta acceso-admin-card">
+    <div class="acceso-admin-header">
+      <h4>Categorías</h4>
+      <span class="badge badge-admin">{{ categorias_count }} activas</span>
+    </div>
+    <p class="texto-suave acceso-admin-texto">Categorías y subcategorías para organizar el inventario.</p>
+    <div class="acceso-admin-acciones">
+      <a href="/admin/inventario/categoria/" class="btn btn-secundario btn-chico">Ver lista</a>
+      <a href="/admin/inventario/categoria/add/" class="btn btn-primario btn-chico">+ Agregar</a>
+    </div>
+  </div>
+
+  <div class="tarjeta acceso-admin-card">
+    <div class="acceso-admin-header">
+      <h4>Marcas</h4>
+      <span class="badge badge-admin">{{ marcas_count }} activas</span>
+    </div>
+    <p class="texto-suave acceso-admin-texto">Marcas asociadas a los productos.</p>
+    <div class="acceso-admin-acciones">
+      <a href="/admin/inventario/marca/" class="btn btn-secundario btn-chico">Ver lista</a>
+      <a href="/admin/inventario/marca/add/" class="btn btn-primario btn-chico">+ Agregar</a>
+    </div>
+  </div>
+
+  <div class="tarjeta acceso-admin-card">
+    <div class="acceso-admin-header">
+      <h4>Proveedores</h4>
+      <span class="badge badge-admin">{{ proveedores_count }} activos</span>
+    </div>
+    <p class="texto-suave acceso-admin-texto">Datos de contacto de quienes abastecen la librería.</p>
+    <div class="acceso-admin-acciones">
+      <a href="/admin/inventario/proveedor/" class="btn btn-secundario btn-chico">Ver lista</a>
+      <a href="/admin/inventario/proveedor/add/" class="btn btn-primario btn-chico">+ Agregar</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<h3 class="seccion-titulo">Productos</h3>
+
+<!-- Búsqueda y filtros -->
+<div class="tarjeta filtros-tarjeta">
+  <form method="get" class="barra-filtros">
+    <div class="campo barra-filtros-buscar">
+      <label for="filtro-q" class="campo-etiqueta">Búsqueda</label>
+      <input id="filtro-q" type="text" name="q" value="{{ query }}" placeholder="Nombre, SKU o código de barras..." autocomplete="off">
+    </div>
+
+    <div class="campo">
+      <label for="filtro-categoria" class="campo-etiqueta">Categoría</label>
+      <select id="filtro-categoria" name="categoria">
+        <option value="">Todas</option>
+        {% for c in categorias %}
+          <option value="{{ c.pk }}" {% if filtro_categoria == c.pk|stringformat:"s" %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="campo">
+      <label for="filtro-marca" class="campo-etiqueta">Marca</label>
+      <select id="filtro-marca" name="marca">
+        <option value="">Todas</option>
+        {% for m in marcas %}
+          <option value="{{ m.pk }}" {% if filtro_marca == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {% if user.es_admin %}
+    <div class="campo">
+      <label for="filtro-estado" class="campo-etiqueta">Estado</label>
+      <select id="filtro-estado" name="estado">
+        <option value="activo" {% if filtro_estado == "activo" %}selected{% endif %}>Activos</option>
+        <option value="inactivo" {% if filtro_estado == "inactivo" %}selected{% endif %}>Desactivados</option>
+        <option value="todos" {% if filtro_estado == "todos" %}selected{% endif %}>Todos</option>
+      </select>
+    </div>
+    {% endif %}
+
+    <div class="campo campo-check">
+      <label class="check-etiqueta">
+        <input type="checkbox" name="stock_bajo" value="1" {% if filtro_stock_bajo %}checked{% endif %}>
+        Solo stock bajo
+      </label>
+    </div>
+
+    <div class="barra-filtros-acciones">
+      <button type="submit" class="btn btn-primario btn-chico">Filtrar</button>
+      {% if hay_filtros %}
+        <a href="{% url 'inventario:inicio' %}" class="btn btn-secundario btn-chico">Limpiar</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- Tabla de productos -->
+<div class="tabla-responsive">
+  <table class="tabla-hover">
+    <thead>
+      <tr>
+        <th></th>
+        <th>SKU</th>
+        <th>Producto</th>
+        <th>Categoría</th>
+        <th>Marca</th>
+        <th style="text-align: right;">Precio venta</th>
+        <th style="text-align: center;">Stock</th>
+        <th>Estado</th>
+        {% if user.es_admin %}<th class="acciones">Acciones</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in productos %}
+      <tr {% if not p.activo %}class="fila-inactiva"{% endif %}>
+        <td>
+          {% if p.imagen %}
+            <img src="{{ p.imagen.url }}" alt="" class="producto-miniatura" loading="lazy">
+          {% else %}
+            <span class="producto-miniatura producto-miniatura-vacia">{% include "componentes/icono.html" with nombre="inventario" %}</span>
+          {% endif %}
+        </td>
+        <td><strong>{{ p.sku }}</strong></td>
+        <td>
+          {{ p.nombre }}
+          {% if p.codigo_barras %}<span class="texto-suave producto-codigo">{{ p.codigo_barras }}</span>{% endif %}
+        </td>
+        <td>{{ p.categoria.nombre|default:"—" }}</td>
+        <td>{{ p.marca.nombre|default:"—" }}</td>
+        <td style="text-align: right; font-weight: 600;">${{ p.precio_venta|floatformat:"0g" }}</td>
+        <td style="text-align: center; font-weight: 700;">{{ p.stock_actual }}</td>
+        <td>
+          {% if not p.activo %}
+            <span class="badge badge-inactivo">Desactivado</span>
+          {% elif p.stock_actual == 0 %}
+            <span class="badge badge-alerta">Agotado</span>
+          {% elif p.stock_bajo %}
+            <span class="badge badge-alerta">Bajo (mín. {{ p.stock_minimo }})</span>
+          {% else %}
+            <span class="badge badge-ok">Normal</span>
+          {% endif %}
+        </td>
+        {% if user.es_admin %}
+        <td class="acciones">
+          <a href="{% url 'inventario:producto_editar' p.pk %}" class="btn btn-secundario btn-chico">Editar</a>
+          {% with pid=p.pk|stringformat:"s" %}
+          {% url 'inventario:producto_toggle_activo' p.pk as url_toggle %}
+          <button type="button" class="btn {% if p.activo %}btn-peligro{% else %}btn-primario{% endif %} btn-chico" data-abrir-modal="modal-producto-{{ pid }}">
+            {% if p.activo %}Desactivar{% else %}Activar{% endif %}
+          </button>
+          {% if p.activo %}
+            {% include "componentes/modal_confirmacion.html" with modal_id="modal-producto-"|add:pid titulo="¿Desactivar este producto?" mensaje="Dejará de aparecer en el punto de venta y en las búsquedas. El producto no se borra: su historial de ventas se conserva y puedes activarlo de nuevo cuando quieras." form_action=url_toggle btn_confirmar_texto="Sí, desactivar" btn_confirmar_clase="btn-peligro" %}
+          {% else %}
+            {% include "componentes/modal_confirmacion.html" with modal_id="modal-producto-"|add:pid titulo="¿Activar este producto?" mensaje="Volverá a estar disponible en el punto de venta y en las búsquedas." form_action=url_toggle btn_confirmar_texto="Sí, activar" btn_confirmar_clase="btn-primario" %}
+          {% endif %}
+          {% endwith %}
+        </td>
+        {% endif %}
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="{% if user.es_admin %}9{% else %}8{% endif %}">
+          {% if user.es_admin and not hay_filtros %}
+            {% url 'inventario:producto_crear' as url_nuevo %}
+            {% include "componentes/estado_vacio.html" with titulo="Aún no hay productos" mensaje="Crea el primero o cárgalos desde un Excel con el comando cargar_excel." icono="inventario" accion_url=url_nuevo accion_texto="+ Nuevo producto" %}
+          {% else %}
+            {% include "componentes/estado_vacio.html" with titulo="Sin resultados" mensaje="No se encontraron productos con los filtros elegidos." icono="buscar" %}
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Paginación -->
+{% include "componentes/paginacion.html" with page_obj=productos query=query query_extra=query_extra %}
+{% endblock %}

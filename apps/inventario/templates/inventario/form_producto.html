@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}{% if producto %}Editar producto{% else %}Nuevo producto{% endif %} · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Inventario{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/inventario.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="tarjeta-formulario">
+  <div class="formulario-cabecera">
+    <div>
+      <h2>{% if producto %}Editar producto{% else %}Nuevo producto{% endif %}</h2>
+      <p class="texto-suave">
+        {% if producto %}Modifica los datos de <strong>{{ producto.nombre }}</strong>.{% else %}Ingresa los datos para registrar un producto en el inventario.{% endif %}
+      </p>
+    </div>
+    <a href="{% url 'inventario:inicio' %}" class="btn btn-secundario btn-chico">Volver</a>
+  </div>
+
+  {% if form.non_field_errors %}
+    <div class="mensaje mensaje-error">{% for err in form.non_field_errors %}{{ err }} {% endfor %}</div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" class="formulario-cuerpo">
+    {% csrf_token %}
+    <div class="formulario-grid">
+      <div class="campo">
+        <label for="{{ form.sku.id_for_label }}">{{ form.sku.label }}</label>
+        {{ form.sku }}
+        {% if form.sku.errors %}<p class="error">{{ form.sku.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.codigo_barras.id_for_label }}">{{ form.codigo_barras.label }}</label>
+        {{ form.codigo_barras }}
+        {% if form.codigo_barras.errors %}<p class="error">{{ form.codigo_barras.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo col-completa">
+        <label for="{{ form.nombre.id_for_label }}">{{ form.nombre.label }}</label>
+        {{ form.nombre }}
+        {% if form.nombre.errors %}<p class="error">{{ form.nombre.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo col-completa">
+        <label for="{{ form.descripcion.id_for_label }}">{{ form.descripcion.label }}</label>
+        {{ form.descripcion }}
+        {% if form.descripcion.errors %}<p class="error">{{ form.descripcion.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.precio_costo.id_for_label }}">{{ form.precio_costo.label }}</label>
+        {{ form.precio_costo }}
+        {% if form.precio_costo.errors %}<p class="error">{{ form.precio_costo.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.precio_venta.id_for_label }}">{{ form.precio_venta.label }}</label>
+        {{ form.precio_venta }}
+        {% if form.precio_venta.errors %}<p class="error">{{ form.precio_venta.errors.0 }}</p>{% endif %}
+      </div>
+
+      {% if producto %}
+      <div class="campo">
+        <label>Stock actual</label>
+        <input type="text" value="{{ producto.stock_actual }}" disabled>
+        <small class="texto-formulario">El stock no se edita aquí: se corrige con el ajuste de stock, que deja registro del motivo.</small>
+      </div>
+      {% else %}
+      <div class="campo">
+        <label for="{{ form.stock_actual.id_for_label }}">{{ form.stock_actual.label }}</label>
+        {{ form.stock_actual }}
+        {% if form.stock_actual.errors %}<p class="error">{{ form.stock_actual.errors.0 }}</p>{% endif %}
+      </div>
+      {% endif %}
+
+      <div class="campo">
+        <label for="{{ form.stock_minimo.id_for_label }}">{{ form.stock_minimo.label }}</label>
+        {{ form.stock_minimo }}
+        <small class="texto-formulario">El producto se marca como stock bajo cuando el stock es igual o menor a este número.</small>
+        {% if form.stock_minimo.errors %}<p class="error">{{ form.stock_minimo.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.categoria.id_for_label }}">{{ form.categoria.label }}</label>
+        {{ form.categoria }}
+        {% if form.categoria.errors %}<p class="error">{{ form.categoria.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.marca.id_for_label }}">{{ form.marca.label }}</label>
+        {{ form.marca }}
+        {% if form.marca.errors %}<p class="error">{{ form.marca.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.proveedor.id_for_label }}">{{ form.proveedor.label }}</label>
+        {{ form.proveedor }}
+        {% if form.proveedor.errors %}<p class="error">{{ form.proveedor.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo col-completa">
+        <label for="{{ form.imagen.id_for_label }}">{{ form.imagen.label }}</label>
+        {% if producto and producto.imagen %}
+          <img src="{{ producto.imagen.url }}" alt="Imagen actual" class="producto-imagen-actual">
+        {% endif %}
+        {{ form.imagen }}
+        <small class="texto-formulario">Opcional. Máximo 3 MB. Se muestra en la pantalla del cliente durante la venta.</small>
+        {% if form.imagen.errors %}<p class="error">{{ form.imagen.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo col-completa">
+        <label class="check-etiqueta" for="{{ form.activo.id_for_label }}">
+          {{ form.activo }} {{ form.activo.label }}
+        </label>
+      </div>
+    </div>
+
+    <div class="formulario-acciones">
+      <a href="{% url 'inventario:inicio' %}" class="btn btn-secundario">Cancelar</a>
+      <button type="submit" class="btn btn-primario">{% if producto %}Guardar cambios{% else %}Crear producto{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
