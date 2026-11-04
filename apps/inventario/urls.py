@@ -14,5 +14,10 @@ urlpatterns = [
         views.producto_toggle_activo,
         name="producto_toggle_activo",
     ),
+    path(
+        "productos/<int:pk>/ajustar-stock/",
+        views.producto_ajustar_stock,
+        name="producto_ajustar_stock",
+    ),
     path("api/", include("apps.inventario.urls_api")),
 ]

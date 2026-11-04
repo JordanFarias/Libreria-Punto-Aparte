@@ -7,6 +7,7 @@ from django.core.files.uploadedfile import UploadedFile
 from django.db.models import Q
 
 from .models import Categoria, Marca, Producto, Proveedor
+from .services import MOTIVOS_AJUSTE, TIPOS_AJUSTE, calcular_stock_nuevo
 
 TAMANO_MAXIMO_IMAGEN = 3 * 1024 * 1024  # 3 MB
 
@@ -127,3 +128,49 @@ class ProductoForm(forms.ModelForm):
         if isinstance(imagen, UploadedFile) and imagen.size > TAMANO_MAXIMO_IMAGEN:
             raise ValidationError("La imagen no puede pesar más de 3 MB.")
         return imagen
+
+
+class AjusteStockForm(forms.Form):
+    """Ajuste manual de stock: siempre con tipo, cantidad y motivo."""
+
+    tipo = forms.ChoiceField(label="Tipo de ajuste *", choices=TIPOS_AJUSTE)
+    cantidad = forms.IntegerField(
+        label="Cantidad *",
+        min_value=0,
+        max_value=1_000_000,
+        widget=forms.NumberInput(attrs={"min": 0, "step": 1}),
+        help_text="En «Fijar stock» es el nuevo stock total.",
+    )
+    motivo = forms.ChoiceField(
+        label="Motivo *", choices=[("", "Selecciona un motivo")] + MOTIVOS_AJUSTE
+    )
+    comentario = forms.CharField(
+        label="Comentario",
+        required=False,
+        max_length=200,
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
+
+    def __init__(self, *args, producto, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.producto = producto
+
+    def clean(self):
+        datos = super().clean()
+        tipo = datos.get("tipo")
+        cantidad = datos.get("cantidad")
+        comentario = (datos.get("comentario") or "").strip()
+        datos["comentario"] = comentario
+
+        if datos.get("motivo") == "otro" and not comentario:
+            self.add_error("comentario", "Explica el motivo cuando eliges «Otro».")
+
+        if tipo and cantidad is not None:
+            if tipo != "fijar" and cantidad == 0:
+                self.add_error("cantidad", "La cantidad debe ser mayor que 0.")
+            else:
+                try:
+                    calcular_stock_nuevo(self.producto.stock_actual, tipo, cantidad)
+                except ValidationError as exc:
+                    self.add_error("cantidad", exc)
+        return datos

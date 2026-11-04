@@ -203,6 +203,7 @@
         {% if user.es_admin %}
         <td class="acciones">
           <a href="{% url 'inventario:producto_editar' p.pk %}" class="btn btn-secundario btn-chico">Editar</a>
+          <a href="{% url 'inventario:producto_ajustar_stock' p.pk %}" class="btn btn-secundario btn-chico">Stock</a>
           {% with pid=p.pk|stringformat:"s" %}
           {% url 'inventario:producto_toggle_activo' p.pk as url_toggle %}
           <button type="button" class="btn {% if p.activo %}btn-peligro{% else %}btn-primario{% endif %} btn-chico" data-abrir-modal="modal-producto-{{ pid }}">

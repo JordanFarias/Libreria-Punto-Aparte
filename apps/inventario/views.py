@@ -6,6 +6,7 @@ editar y desactivar es solo del administrador.
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import F, Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,8 +15,9 @@ from django.views.decorators.http import require_POST
 from apps.auditoria.servicio import registrar_evento
 from apps.usuarios.permisos import ADMIN, VENDEDOR, rol_requerido
 
-from .forms import ProductoForm
+from .forms import AjusteStockForm, ProductoForm
 from .models import Categoria, Marca, Producto, Proveedor
+from .services import MOTIVOS_AJUSTE, ajustar_stock
 
 PRODUCTOS_POR_PAGINA = 20
 ESTADOS_VALIDOS = ("activo", "inactivo", "todos")
@@ -159,3 +161,48 @@ def producto_toggle_activo(request, pk):
     )
     messages.success(request, f"Producto «{producto.nombre}» {accion}.")
     return redirect("inventario:inicio")
+
+
+@rol_requerido(ADMIN)
+def producto_ajustar_stock(request, pk):
+    """Ajuste manual de stock con motivo; queda registrado en auditoría."""
+    producto = get_object_or_404(Producto, pk=pk)
+    form = AjusteStockForm(request.POST or None, producto=producto)
+    if request.method == "POST" and form.is_valid():
+        datos = form.cleaned_data
+        try:
+            anterior, nuevo = ajustar_stock(producto.pk, datos["tipo"], datos["cantidad"])
+        except ValidationError as exc:
+            # El stock cambió (por ejemplo, una venta) mientras se llenaba el formulario.
+            form.add_error("cantidad", exc)
+            producto.refresh_from_db()
+        else:
+            registrado = registrar_evento(
+                "stock_ajustado",
+                request.user,
+                {
+                    "producto_id": producto.pk,
+                    "sku": producto.sku,
+                    "tipo_ajuste": datos["tipo"],
+                    "cantidad": datos["cantidad"],
+                    "stock_anterior": anterior,
+                    "stock_nuevo": nuevo,
+                    "motivo": dict(MOTIVOS_AJUSTE)[datos["motivo"]],
+                    "comentario": datos["comentario"],
+                },
+                ip=_ip(request),
+            )
+            messages.success(
+                request,
+                f"Stock de «{producto.nombre}» actualizado: {anterior} → {nuevo}.",
+            )
+            if not registrado:
+                messages.warning(
+                    request,
+                    "El stock se actualizó, pero no se pudo registrar en la auditoría "
+                    "(MongoDB no está disponible).",
+                )
+            return redirect("inventario:inicio")
+    return render(
+        request, "inventario/ajuste_stock.html", {"form": form, "producto": producto}
+    )
