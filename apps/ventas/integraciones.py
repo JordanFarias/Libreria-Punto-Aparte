@@ -12,12 +12,15 @@ logger = logging.getLogger(__name__)
 def notificar_venta_finalizada(total):
     """Avisa a la pantalla del cliente que la venta terminó.
 
-    PENDIENTE: ``notificar_venta_finalizada(total)`` no existe todavía en el
-    repositorio (apps/pantalla/routing.py está vacío y no hay contrato de
-    WebSocket). Cuando exista, importarla aquí y llamarla con ``total``.
-    Mientras tanto solo deja un registro en el log.
+    Se importa dentro de la función para evitar importaciones circulares con
+    el módulo de pantalla. Un fallo de la pantalla nunca debe afectar la venta.
     """
-    logger.warning("notificar_venta_finalizada(%s): integración pendiente", total)
+    try:
+        from apps.pantalla.servicios import notificar_venta_finalizada as notificar
+
+        notificar(total)
+    except Exception:  # noqa: BLE001 - la pantalla no puede romper la venta
+        logger.exception("No se pudo notificar la venta a la pantalla (%s)", total)
 
 
 def url_boleta(venta):

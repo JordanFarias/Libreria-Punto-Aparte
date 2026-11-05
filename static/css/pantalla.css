@@ -1,0 +1,200 @@
+/* ==========================================================
+   Pantalla del cliente — 16:9, legible a 50 cm
+   ========================================================== */
+.pantalla-body {
+  margin: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--azul);
+}
+
+.pantalla {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background:
+    radial-gradient(circle at 88% 10%, rgba(211, 47, 47, 0.95) 0 7vw, transparent 7.1vw),
+    var(--azul);
+}
+
+.pantalla-estado {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1.5rem, 4vw, 4rem);
+  box-sizing: border-box;
+}
+
+.pantalla-estado[hidden],
+.pantalla-reconectando[hidden] {
+  display: none !important;
+}
+
+/* ---------- Reposo y carrusel ---------- */
+.pantalla-carrusel {
+  width: min(78vw, 1280px);
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: clamp(14px, 2vw, 30px);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.28);
+}
+
+.pantalla-carrusel img,
+.pantalla-carrusel video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #fff;
+}
+
+.pantalla-logo {
+  width: min(42vw, 520px) !important;
+  height: auto !important;
+  background: transparent !important;
+  object-fit: contain;
+}
+
+.pantalla-bienvenida {
+  margin: clamp(1.2rem, 3vh, 2.2rem) 0 0;
+  font-size: clamp(1.25rem, 2.2vw, 2rem);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.82);
+  text-align: center;
+}
+
+/* ---------- Venta en curso ---------- */
+.pantalla-venta {
+  justify-content: flex-start;
+  padding-top: clamp(1.5rem, 5vh, 3.5rem);
+}
+
+.pantalla-titulo {
+  margin: 0 0 clamp(1rem, 3vh, 2rem);
+  color: #fff;
+  font-size: clamp(2.2rem, 4.5vw, 4rem);
+  font-weight: 700;
+  text-align: center;
+}
+
+.pantalla-lista {
+  width: min(88vw, 1400px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.pantalla-item {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: clamp(1rem, 3vw, 3rem);
+  align-items: center;
+  padding: clamp(0.6rem, 1.5vh, 1.1rem) 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: clamp(1.5rem, 2.9vw, 2.6rem);
+}
+
+.pantalla-item-nombre {
+  font-weight: 600;
+}
+
+.pantalla-item-cantidad {
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pantalla-item-subtotal {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pantalla-total {
+  width: min(88vw, 1400px);
+  margin: clamp(1rem, 3vh, 2rem) 0 0;
+  padding-top: clamp(0.8rem, 2vh, 1.4rem);
+  border-top: 3px solid rgba(255, 255, 255, 0.35);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: clamp(1.8rem, 3.4vw, 3.2rem);
+  font-weight: 600;
+}
+
+.pantalla-total strong {
+  color: #fff;
+  font-size: clamp(2.6rem, 5.5vw, 5rem);
+  font-weight: 700;
+}
+
+/* ---------- Gracias ---------- */
+.pantalla-gracias {
+  background: var(--azul-oscuro);
+}
+
+.pantalla-gracias-titulo {
+  margin: 0;
+  font-size: clamp(2.8rem, 6vw, 6rem);
+  font-weight: 700;
+  text-align: center;
+}
+
+.pantalla-gracias-total {
+  margin: clamp(1rem, 3vh, 2rem) 0 0;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: clamp(2rem, 4vw, 4rem);
+  font-weight: 600;
+}
+
+/* ---------- Reconectando ---------- */
+.pantalla-reconectando {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(1.5rem, 5vh, 3rem);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.85rem 1.6rem;
+  border-radius: 999px;
+  background: rgba(8, 43, 88, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font-size: clamp(1rem, 1.6vw, 1.35rem);
+  font-weight: 600;
+  z-index: 10;
+}
+
+.pantalla-reconectando-punto {
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  background: var(--rojo);
+  animation: pantallaPulso 1s ease-in-out infinite alternate;
+}
+
+@keyframes pantallaPulso {
+  from { opacity: 0.35; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1.1); }
+}
+
+@media (max-width: 700px) {
+  .pantalla-item {
+    grid-template-columns: 1fr auto;
+  }
+
+  .pantalla-item-cantidad {
+    display: none;
+  }
+}
