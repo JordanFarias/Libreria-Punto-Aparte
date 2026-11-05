@@ -12,6 +12,7 @@ from django.views.generic import CreateView, FormView, ListView, UpdateView
 
 from apps.auditoria.servicio import registrar_evento
 from apps.inventario.models import Producto
+from apps.reportes.consultas import resumen_dia
 
 from .forms import (
     FormularioCambiarMiPassword,
@@ -47,15 +48,16 @@ def _datos_admin():
     y de promociones; la plantilla muestra "—" mientras tanto.
     """
     activos = Usuario.objects.filter(is_active=True)
+    resumen = resumen_dia()
     return {
         "usuarios_admin": activos.filter(rol=Usuario.Rol.ADMIN).count(),
         "usuarios_vendedor": activos.filter(rol=Usuario.Rol.VENDEDOR).count(),
         "stock_bajo": Producto.objects.filter(
             activo=True, stock_actual__lte=F("stock_minimo")
         ).count(),
-        "ventas_dia": None,
+        "ventas_dia": resumen["total"],
         "promociones_activas": None,
-        "transacciones_turno": None,
+        "transacciones_turno": resumen["cantidad"],
     }
 
 

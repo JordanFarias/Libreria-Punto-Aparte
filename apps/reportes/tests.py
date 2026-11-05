@@ -297,3 +297,118 @@ def test_exportaciones_tambien_requieren_administrador(client, vendedor):
     for nombre in ("reportes:exportar_excel", "reportes:exportar_pdf"):
         respuesta = client.get(reverse(nombre))
         assert respuesta.status_code == 403
+
+
+@pytest.mark.django_db
+def test_reporte_incluye_productos_con_stock_bajo_y_exportacion(
+    client, admin, producto
+):
+    bajo = Producto.objects.create(
+        sku="REP-BAJO",
+        nombre="Cuaderno con stock bajo",
+        precio_costo=1000,
+        precio_venta=2000,
+        stock_actual=2,
+        stock_minimo=5,
+        categoria=producto.categoria,
+    )
+    hoy = timezone.localdate()
+    client.force_login(admin)
+
+    respuesta = client.get(
+        _consulta("reportes:inicio", desde=hoy.isoformat(), hasta=hoy.isoformat())
+    )
+
+    assert respuesta.status_code == 200
+    stock_bajo = respuesta.context["reporte"].stock_bajo
+    assert len(stock_bajo) == 1
+    assert stock_bajo[0]["sku"] == bajo.sku
+    assert stock_bajo[0]["faltante"] == 3
+    contenido = respuesta.content.decode()
+    assert "Productos con stock bajo" in contenido
+    assert bajo.nombre in contenido
+
+    excel = client.get(
+        _consulta("reportes:exportar_excel", desde=hoy.isoformat(), hasta=hoy.isoformat())
+    )
+    libro = load_workbook(BytesIO(excel.content))
+    valores = [
+        celda.value
+        for fila in libro["Resumen"].iter_rows()
+        for celda in fila
+    ]
+    assert "Stock bajo" in valores
+    assert bajo.nombre in valores
+
+
+@pytest.mark.django_db
+def test_cierre_caja_registra_auditoria_y_muestra_totales(
+    client, admin, vendedor, producto, crear_venta, monkeypatch
+):
+    hoy = timezone.localdate()
+    crear_venta(
+        vendedor, producto, total=10000, fecha=_mediodia(hoy), medio=Pago.Medio.EFECTIVO
+    )
+    crear_venta(
+        vendedor, producto, total=5000, fecha=_mediodia(hoy), medio=Pago.Medio.TARJETA
+    )
+    crear_venta(
+        vendedor,
+        producto,
+        total=7000,
+        estado=Venta.Estado.ANULADA,
+        fecha=_mediodia(hoy),
+    )
+    llamadas = []
+    monkeypatch.setattr(
+        "apps.reportes.views.registrar_evento",
+        lambda **kwargs: llamadas.append(kwargs) or True,
+    )
+    client.force_login(admin)
+
+    respuesta = client.post(
+        reverse("reportes:cierre_caja"), {"dia": hoy.isoformat()}
+    )
+
+    assert respuesta.status_code == 200
+    cierre = respuesta.context["cierre"]
+    assert cierre.cantidad_ventas == 2
+    assert cierre.total_vendido == Decimal("15000")
+    assert cierre.cantidad_anuladas == 1
+    assert cierre.total_anulado == Decimal("7000")
+    assert {fila["nombre"]: fila["total"] for fila in cierre.por_medio} == {
+        "Efectivo": Decimal("10000"),
+        "Tarjeta": Decimal("5000"),
+    }
+    assert len(llamadas) == 1
+    assert llamadas[0]["tipo"] == "cierre_caja"
+    assert llamadas[0]["detalle"]["dia"] == hoy.isoformat()
+    assert llamadas[0]["detalle"]["total_vendido"] == 15000
+    contenido = respuesta.content.decode()
+    assert "Cierre de caja" in contenido
+    assert "$15.000" in contenido
+
+
+@pytest.mark.django_db
+def test_cierre_caja_requiere_administrador_y_post(client, admin, vendedor):
+    client.force_login(vendedor)
+    client.raise_request_exception = False
+    assert client.post(reverse("reportes:cierre_caja"), {}).status_code == 403
+
+    client.force_login(admin)
+    assert client.get(reverse("reportes:cierre_caja")).status_code == 405
+
+
+@pytest.mark.django_db
+def test_dashboard_admin_muestra_ventas_del_dia(client, admin, vendedor, producto, crear_venta):
+    hoy = timezone.localdate()
+    crear_venta(vendedor, producto, total=10000, fecha=_mediodia(hoy))
+    client.force_login(admin)
+
+    respuesta = client.get(reverse("usuarios:inicio"))
+
+    assert respuesta.status_code == 200
+    assert respuesta.context["ventas_dia"] == Decimal("10000")
+    assert respuesta.context["transacciones_turno"] == 1
+    contenido = respuesta.content.decode()
+    assert "$10.000" in contenido

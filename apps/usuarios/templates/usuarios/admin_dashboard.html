@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static ventas_extras %}
 {% block titulo %}Inicio · Punto Aparte{% endblock %}
 {% block titulo_pagina %}Inicio{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/usuarios.css' %}">{% endblock %}
@@ -15,7 +15,7 @@
     <div class="kpi-icono">{% include "componentes/icono.html" with nombre="dinero" %}</div>
     <div>
       <p class="kpi-etiqueta">Ventas del día</p>
-      <p class="kpi-valor">{% if ventas_dia is None %}—{% else %}${{ ventas_dia }} <small>CLP</small>{% endif %}</p>
+      <p class="kpi-valor">{% if ventas_dia is None %}—{% else %}{{ ventas_dia|clp }} <small>CLP</small>{% endif %}</p>
       {% if ventas_dia is None %}<p class="kpi-detalle">Se mostrará cuando esté el módulo de ventas</p>{% endif %}
     </div>
   </article>

@@ -156,7 +156,7 @@ def construir_excel(reporte):
         ],
         [None, "0", FORMATO_MONEDA],
     )
-    _tabla_excel(
+    fila = _tabla_excel(
         resumen,
         fila,
         "Top productos",
@@ -166,6 +166,24 @@ def construir_excel(reporte):
             for producto in reporte.top_productos
         ],
         [None, None, "0", FORMATO_MONEDA],
+    )
+    _tabla_excel(
+        resumen,
+        fila,
+        "Stock bajo",
+        ["SKU", "Producto", "Categoria", "Stock actual", "Stock minimo", "Faltante"],
+        [
+            [
+                producto["sku"],
+                producto["nombre"],
+                producto["categoria"],
+                producto["stock_actual"],
+                producto["stock_minimo"],
+                producto["faltante"],
+            ]
+            for producto in reporte.stock_bajo
+        ],
+        [None, None, None, "0", "0", "0"],
     )
     _anchos(resumen, [22, 42, 18, 18, 18, 18])
 
@@ -487,6 +505,24 @@ def construir_pdf(reporte):
             ],
             [100, 300, 80, 120],
             derecha=(2, 3),
+        ),
+        Paragraph("Stock bajo", estilos["SeccionReporte"]),
+        _tabla_pdf(
+            estilos,
+            ["SKU", "Producto", "Categoria", "Actual", "Minimo", "Faltante"],
+            [
+                [
+                    producto["sku"],
+                    producto["nombre"],
+                    producto["categoria"],
+                    producto["stock_actual"],
+                    producto["stock_minimo"],
+                    producto["faltante"],
+                ]
+                for producto in reporte.stock_bajo
+            ],
+            [100, 230, 150, 60, 60, 70],
+            derecha=(3, 4, 5),
         ),
         PageBreak(),
         Paragraph("Ventas del período", estilos["SeccionReporte"]),

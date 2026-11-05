@@ -29,6 +29,36 @@
   font-size: 0.85rem;
 }
 
+.reporte-cierre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+  padding: 1.15rem 1.5rem;
+}
+
+.reporte-cierre .reporte-titulo {
+  margin-bottom: 0.2rem;
+}
+
+.reporte-cierre p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.reporte-cierre-form {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.reporte-cierre-form label {
+  margin: 0;
+}
+
 .reporte-kpi-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 1.5rem;

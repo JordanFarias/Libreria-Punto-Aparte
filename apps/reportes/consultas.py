@@ -3,9 +3,11 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.db.models import Count, Sum
+from django.db.models import Count, F, Sum
 from django.db.models.functions import TruncDate
+from django.utils import timezone
 
+from apps.inventario.models import Producto
 from apps.ventas.models import DetalleVenta, Pago, Venta
 
 CERO = Decimal("0")
@@ -33,6 +35,20 @@ class ReporteVentas:
     por_medio: list
     top_productos: list
     productos: list
+    stock_bajo: list
+
+
+@dataclass
+class CierreCaja:
+    dia: date
+    cantidad_ventas: int
+    total_vendido: Decimal
+    ticket_promedio: Decimal
+    unidades_vendidas: int
+    cantidad_anuladas: int
+    total_anulado: Decimal
+    por_medio: list
+    por_vendedor: list
 
 
 def _decimal(valor):
@@ -49,6 +65,109 @@ def _nombre_usuario(fila):
         if parte
     ).strip()
     return nombre or fila.get("vendedor__username") or "Sin nombre"
+
+
+def _productos_stock_bajo():
+    productos = (
+        Producto.objects.filter(activo=True, stock_actual__lte=F("stock_minimo"))
+        .select_related("categoria")
+        .annotate(faltante=F("stock_minimo") - F("stock_actual"))
+        .order_by("-faltante", "nombre")
+    )
+    return [
+        {
+            "sku": producto.sku,
+            "nombre": producto.nombre,
+            "categoria": producto.categoria.nombre,
+            "stock_actual": producto.stock_actual,
+            "stock_minimo": producto.stock_minimo,
+            "faltante": producto.faltante,
+        }
+        for producto in productos
+    ]
+
+
+def _resumen_ventas(base):
+    totales = base.aggregate(
+        total=Sum("total"),
+        cantidad=Count("pk"),
+    )
+    cantidad = totales["cantidad"] or 0
+    total = _decimal(totales["total"])
+    ticket = CERO
+    if cantidad:
+        ticket = (total / cantidad).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    return cantidad, total, ticket
+
+
+def resumen_dia(dia=None):
+    """Totales de las ventas completadas de un dia calendario."""
+    dia = dia or timezone.localdate()
+    base = Venta.objects.filter(
+        creada__date=dia, estado=Venta.Estado.COMPLETADA
+    )
+    cantidad, total, ticket = _resumen_ventas(base)
+    return {"dia": dia, "cantidad": cantidad, "total": total, "ticket": ticket}
+
+
+def construir_cierre(dia):
+    """Resumen diario de caja para registrar el cierre del turno."""
+    completadas = Venta.objects.filter(
+        creada__date=dia, estado=Venta.Estado.COMPLETADA
+    )
+    anuladas = Venta.objects.filter(
+        creada__date=dia, estado=Venta.Estado.ANULADA
+    )
+    cantidad, total, ticket = _resumen_ventas(completadas)
+    total_anulado = anuladas.aggregate(total=Sum("total"), cantidad=Count("pk"))
+
+    unidades = (
+        DetalleVenta.objects.filter(venta__in=completadas).aggregate(
+            total=Sum("cantidad")
+        )["total"]
+        or 0
+    )
+
+    nombres_medio = dict(Pago.Medio.choices)
+    por_medio = [
+        {
+            "nombre": nombres_medio.get(fila["medio"], fila["medio"]),
+            "total": _decimal(fila["total"]),
+            "cantidad": fila["cantidad"],
+        }
+        for fila in Pago.objects.filter(venta__in=completadas)
+        .values("medio")
+        .annotate(total=Sum("monto"), cantidad=Count("pk"))
+        .order_by("-total")
+    ]
+
+    por_vendedor = [
+        {
+            "nombre": _nombre_usuario(fila),
+            "total": _decimal(fila["total"]),
+            "cantidad": fila["cantidad"],
+        }
+        for fila in completadas.values(
+            "vendedor_id",
+            "vendedor__username",
+            "vendedor__first_name",
+            "vendedor__last_name",
+        )
+        .annotate(total=Sum("total"), cantidad=Count("pk"))
+        .order_by("-total", "vendedor__username")
+    ]
+
+    return CierreCaja(
+        dia=dia,
+        cantidad_ventas=cantidad,
+        total_vendido=total,
+        ticket_promedio=ticket,
+        unidades_vendidas=unidades,
+        cantidad_anuladas=total_anulado["cantidad"] or 0,
+        total_anulado=_decimal(total_anulado["total"]),
+        por_medio=por_medio,
+        por_vendedor=por_vendedor,
+    )
 
 
 def construir_reporte(desde, hasta, vendedor=None):
@@ -191,4 +310,5 @@ def construir_reporte(desde, hasta, vendedor=None):
         por_medio=por_medio,
         top_productos=productos[:TOP_PRODUCTOS],
         productos=productos,
+        stock_bajo=_productos_stock_bajo(),
     )

@@ -1,16 +1,23 @@
 """Vistas del módulo de reportes (solo administradores)."""
+from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
+from apps.auditoria.servicio import registrar_evento
 from apps.usuarios.permisos import ADMIN, rol_requerido
 
-from .consultas import construir_reporte
+from .consultas import construir_cierre, construir_reporte
 from .exportadores import construir_excel, construir_pdf
+
+
+def _ip(request):
+    reenviada = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    return reenviada.split(",")[0].strip() or request.META.get("REMOTE_ADDR")
 
 
 def _parametros(request):
@@ -59,6 +66,43 @@ def inicio(request):
         "consulta": consulta.urlencode(),
     }
     return render(request, "reportes/inicio.html", contexto)
+
+
+@rol_requerido(ADMIN)
+@require_POST
+def cierre_caja(request):
+    dia = parse_date(request.POST.get("dia", "")) or timezone.localdate()
+    cierre = construir_cierre(dia)
+    registrar_evento(
+        tipo="cierre_caja",
+        usuario=request.user,
+        detalle={
+            "dia": dia.isoformat(),
+            "cantidad_ventas": cierre.cantidad_ventas,
+            "total_vendido": int(cierre.total_vendido),
+            "cantidad_anuladas": cierre.cantidad_anuladas,
+            "total_anulado": int(cierre.total_anulado),
+            "por_medio": [
+                {
+                    "medio": fila["nombre"],
+                    "cantidad": fila["cantidad"],
+                    "total": int(fila["total"]),
+                }
+                for fila in cierre.por_medio
+            ],
+            "por_vendedor": [
+                {
+                    "vendedor": fila["nombre"],
+                    "cantidad": fila["cantidad"],
+                    "total": int(fila["total"]),
+                }
+                for fila in cierre.por_vendedor
+            ],
+        },
+        ip=_ip(request),
+    )
+    messages.success(request, f"Cierre de caja del {dia:%d/%m/%Y} registrado.")
+    return render(request, "reportes/cierre_caja.html", {"cierre": cierre})
 
 
 def _respuesta(contenido, content_type, nombre):

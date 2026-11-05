@@ -57,6 +57,19 @@
   </p>
 </div>
 
+<div class="tarjeta reporte-cierre">
+  <div>
+    <h3 class="reporte-titulo">Cierre de caja</h3>
+    <p class="texto-suave">Registra en auditoria el resumen diario de ventas y medios de pago.</p>
+  </div>
+  <form method="post" action="{% url 'reportes:cierre_caja' %}" class="reporte-cierre-form">
+    {% csrf_token %}
+    <label for="cierre-dia" class="campo-etiqueta">Dia a cerrar</label>
+    <input id="cierre-dia" type="date" name="dia" value="{{ reporte.hasta|date:'Y-m-d' }}" required>
+    <button type="submit" class="btn btn-primario btn-chico">Registrar cierre</button>
+  </form>
+</div>
+
 <div class="kpi-grid reporte-kpi-grid">
   <div class="kpi">
     <div class="kpi-icono">
@@ -188,6 +201,38 @@
             </tr>
           {% empty %}
             <tr><td colspan="4" class="texto-suave">Sin productos vendidos en el período.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="tarjeta reporte-panel reporte-panel-ancho">
+    <h3 class="reporte-titulo">Productos con stock bajo</h3>
+    <div class="tabla-responsive">
+      <table class="tabla-hover">
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Producto</th>
+            <th>Categoria</th>
+            <th class="reporte-num">Stock actual</th>
+            <th class="reporte-num">Stock minimo</th>
+            <th class="reporte-num">Faltante</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for producto in reporte.stock_bajo %}
+            <tr>
+              <td><strong>{{ producto.sku }}</strong></td>
+              <td>{{ producto.nombre }}</td>
+              <td>{{ producto.categoria }}</td>
+              <td class="reporte-num">{{ producto.stock_actual }}</td>
+              <td class="reporte-num">{{ producto.stock_minimo }}</td>
+              <td class="reporte-num"><span class="badge badge-alerta">{{ producto.faltante }}</span></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="texto-suave">No hay productos bajo el stock minimo.</td></tr>
           {% endfor %}
         </tbody>
       </table>
