@@ -1,34 +1,83 @@
 /* ==========================================================
-   Punto Aparte · Estilos de inventario (provisional)
+   Punto Aparte · Estilos de inventario
+   Nota: las reglas "encabezado", "kpi", "seccion-titulo", "accesos" y
+   "texto-formulario" se repiten aquí porque hoy viven solo en usuarios.css.
+   Conviene moverlas a base.css para que las comparta todo el sistema.
    ========================================================== */
 
-.barra-filtros {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
+/* ---------- Reglas compartidas (copiadas de usuarios.css) ---------- */
+.encabezado { margin-bottom: 1.5rem; }
+.encabezado h2 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.encabezado p { margin: 0.2rem 0 0; color: var(--texto-suave); }
+.encabezado-acciones {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+  flex-wrap: wrap; margin-bottom: 1.5rem;
 }
 
-.acceso-admin-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+.kpi-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpi {
+  display: flex; gap: 1rem; align-items: flex-start;
+  padding: 1.25rem 1.4rem; background: var(--superficie);
+  border-radius: var(--radio-grande); box-shadow: var(--sombra);
+}
+.kpi-icono {
+  display: grid; place-items: center; flex: none; width: 48px; height: 48px;
+  border-radius: 12px; background: var(--azul-suave); color: var(--azul);
+}
+.kpi-icono .icono { width: 24px; height: 24px; }
+.kpi-icono.rojo { background: var(--rojo-suave); color: var(--rojo); }
+.kpi-etiqueta { margin: 0; font-size: 0.82rem; font-weight: 500; color: var(--texto-suave); }
+.kpi-valor { margin: 0.1rem 0 0; font-size: 1.9rem; font-weight: 700; line-height: 1.15; color: var(--texto); }
+.kpi-valor small { font-size: 0.95rem; font-weight: 500; color: var(--texto-suave); }
+.kpi-detalle { margin: 0.3rem 0 0; font-size: 0.78rem; color: var(--texto-suave); }
+
+.seccion-titulo { margin: 2rem 0 1rem; font-size: 1.05rem; font-weight: 600; }
+.accesos { display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.texto-formulario {
+  display: block; font-size: 0.75rem; color: var(--texto-suave); margin-top: 0.3rem;
+  line-height: 1.45;
 }
 
-.acceso-admin-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+@media (max-width: 1200px) {
+  .kpi-grid, .accesos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .kpi-grid, .accesos { grid-template-columns: minmax(0, 1fr); }
 }
 
-.acceso-admin-header h4 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
+/* ---------- Accesos a mantenedores ---------- */
+.acceso-admin-card { display: flex; flex-direction: column; justify-content: space-between; }
+.acceso-admin-header { display: flex; justify-content: space-between; align-items: center; }
+.acceso-admin-header h4 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+.acceso-admin-texto { font-size: 0.85rem; margin: 0.25rem 0 0.75rem; }
+.acceso-admin-acciones { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+
+/* ---------- Listado de productos ---------- */
+.filtros-tarjeta { margin-bottom: 1.5rem; }
+.campo-check { justify-content: flex-end; }
+.check-etiqueta {
+  display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer;
+  font-size: 0.9rem; font-weight: 500;
+}
+.check-etiqueta input[type="checkbox"] { width: auto; margin: 0; }
+
+.producto-miniatura {
+  display: block; width: 40px; height: 40px; border-radius: 8px;
+  object-fit: cover; background: var(--azul-suave);
+}
+.producto-miniatura-vacia { display: grid; place-items: center; color: var(--azul); }
+.producto-miniatura-vacia .icono { width: 20px; height: 20px; }
+.producto-codigo { display: block; font-size: 0.75rem; }
+.fila-inactiva td { opacity: 0.6; }
+.fila-inactiva td.acciones { opacity: 1; }
+
+/* ---------- Formulario de producto ---------- */
+.producto-imagen-actual {
+  display: block; max-width: 160px; max-height: 160px; margin-bottom: 0.6rem;
+  border-radius: var(--radio); border: 1px solid var(--borde); object-fit: cover;
 }
 
-.acceso-admin-acciones {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
+/* ---------- Modal dentro de la tabla ---------- */
+/* El modal se dibuja dentro de la celda "acciones" (td.acciones), que es nowrap y
+   alineada a la derecha: sin esto el texto del modal no se ajusta al cuadro. */
+.modal-telon { white-space: normal; text-align: left; }

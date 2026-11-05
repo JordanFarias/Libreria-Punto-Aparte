@@ -198,8 +198,7 @@ def test_vista_inicio_inventario_admin(client, admin_user, productos_muestra):
     assert res.status_code == 200
     contenido = res.content.decode()
     assert "Gestión de Inventario" in contenido
-    assert "Administración de Catálogo" in contenido
-    assert "/admin/inventario/producto/add/" in contenido
+    assert reverse("inventario:producto_crear") in contenido
     assert "CUAD-001" in contenido
 
 
@@ -210,5 +209,5 @@ def test_vista_inicio_inventario_vendedor(client, cajero_user, productos_muestra
     assert res.status_code == 200
     contenido = res.content.decode()
     assert "Gestión de Inventario" in contenido
-    assert "Administración de Catálogo" not in contenido
+    assert reverse("inventario:producto_crear") not in contenido
     assert "CUAD-001" in contenido
