@@ -14,6 +14,7 @@ from .excepciones import (
     PagoInvalido,
     ReglaPendiente,
     SinPermiso,
+    InvalidOperation,
     VentaYaAnulada,
 )
 from .models import DetalleVenta, Pago, Venta
