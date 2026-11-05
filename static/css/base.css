@@ -156,7 +156,7 @@ body.layout-admin { padding-left: var(--ancho-sidebar); }
   color: rgba(255, 255, 255, 0.82); text-decoration: none; font-size: 0.92rem; font-weight: 500;
 }
 .sidebar-menu a:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
-.sidebar-menu a.activo { background: rgba(255, 255, 255, 0.16); color: #fff; box-shadow: inset 3px 0 0 var(--rojo); }
+.sidebar-menu a.activo { background: rgba(255, 255, 255, 0.16); color: #fff; }
 .sidebar-pie { margin: 1rem 0 0; text-align: center; font-size: 0.72rem; color: rgba(255, 255, 255, 0.5); }
 .sidebar-pie a { color: rgba(255, 255, 255, 0.82); text-decoration: none; font-weight: 500; }
 .sidebar-pie a:hover { color: #fff; text-decoration: underline; }
