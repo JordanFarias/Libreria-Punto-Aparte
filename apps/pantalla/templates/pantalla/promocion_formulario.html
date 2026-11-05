@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}{{ titulo }} - Punto Aparte{% endblock %}
+{% block titulo_pagina %}Promociones{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+  <link rel="stylesheet" href="{% static 'css/promociones.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="tarjeta-formulario">
+  <div class="formulario-cabecera">
+    <div>
+      <h2>{{ titulo }}</h2>
+      <p class="texto-suave">{{ subtitulo }}</p>
+    </div>
+    <a href="{% url 'pantalla_admin:lista' %}" class="btn btn-secundario btn-chico">Volver</a>
+  </div>
+
+  {% if form.non_field_errors %}
+    <div class="mensaje mensaje-error">{{ form.non_field_errors }}</div>
+  {% endif %}
+
+  {% if promocion and promocion.ruta_archivo %}
+    <div class="promo-actual">
+      <p class="campo-etiqueta">Archivo actual</p>
+      {% if promocion.tipo_archivo == "video" %}
+        <video class="promo-preview" src="{{ promocion.ruta_archivo }}" controls muted></video>
+      {% else %}
+        <img class="promo-preview" src="{{ promocion.ruta_archivo }}" alt="{{ promocion.titulo }}">
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <form method="post" class="formulario-cuerpo" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="formulario-grid">
+      <div class="campo">
+        <label for="{{ form.titulo.id_for_label }}">{{ form.titulo.label }}</label>
+        {{ form.titulo }}
+        {% if form.titulo.errors %}<p class="error">{{ form.titulo.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.tipo_archivo.id_for_label }}">{{ form.tipo_archivo.label }}</label>
+        {{ form.tipo_archivo }}
+        {% if form.tipo_archivo.errors %}<p class="error">{{ form.tipo_archivo.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.archivo.id_for_label }}">
+          {{ form.archivo.label }}{% if requerido %} *{% endif %}
+        </label>
+        {{ form.archivo }}
+        {% if form.archivo.help_text %}<small class="texto-formulario">{{ form.archivo.help_text }}</small>{% endif %}
+        {% if form.archivo.errors %}<p class="error">{{ form.archivo.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.duracion_segundos.id_for_label }}">{{ form.duracion_segundos.label }}</label>
+        {{ form.duracion_segundos }}
+        {% if form.duracion_segundos.errors %}<p class="error">{{ form.duracion_segundos.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.orden.id_for_label }}">{{ form.orden.label }}</label>
+        {{ form.orden }}
+        {% if form.orden.errors %}<p class="error">{{ form.orden.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo campo-check">
+        <label class="inventario-check" for="{{ form.activo.id_for_label }}">
+          {{ form.activo }} {{ form.activo.label }}
+        </label>
+        {% if form.activo.errors %}<p class="error">{{ form.activo.errors.0 }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="formulario-acciones">
+      <a href="{% url 'pantalla_admin:lista' %}" class="btn btn-secundario">Cancelar</a>
+      <button type="submit" class="btn btn-primario">Guardar promocion</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
