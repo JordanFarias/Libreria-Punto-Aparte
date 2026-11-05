@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}{{ titulo }} - Punto Aparte{% endblock %}
+{% block titulo_pagina %}Inventario{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/inventario.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="encabezado encabezado-acciones">
+  <div>
+    <h2>{{ titulo }}</h2>
+    <p class="texto-suave">{{ subtitulo }}</p>
+  </div>
+  <a href="{{ crear_url }}" class="btn btn-primario btn-chico">
+    {% include "componentes/icono.html" with nombre="mas" %} {{ crear_texto }}
+  </a>
+</div>
+
+<div class="tarjeta">
+  <div class="tabla-responsive">
+    <table class="tabla-hover">
+      <thead>
+        <tr>
+          {% for columna in columnas %}<th>{{ columna }}</th>{% endfor %}
+          <th class="acciones">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for fila in filas %}
+          <tr{% if not fila.activo %} class="fila-inactiva"{% endif %}>
+            {% for valor in fila.valores %}<td>{{ valor }}</td>{% endfor %}
+            <td class="acciones">
+              <a href="{{ fila.editar_url }}" class="btn btn-secundario btn-chico">Editar</a>
+              <form method="post" action="{{ fila.toggle_url }}" class="accion-en-linea">
+                {% csrf_token %}
+                <button type="submit" class="btn {% if fila.activo %}btn-peligro{% else %}btn-primario{% endif %} btn-chico">
+                  {% if fila.activo %}Desactivar{% else %}Activar{% endif %}
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="{{ columnas|length|add:1 }}">
+              {% include "componentes/estado_vacio.html" with titulo="Sin registros" mensaje="Aun no hay registros en este catalogo." icono="inventario" %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="inventario-volver">
+    <a href="{{ volver_url }}" class="btn btn-secundario btn-chico">Volver al inventario</a>
+  </div>
+</div>
+{% endblock %}

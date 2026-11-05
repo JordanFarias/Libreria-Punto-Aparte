@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{# provisional, Julio lo reemplaza con su CRUD #}
+
 
 {% block titulo %}Inventario · Punto Aparte{% endblock %}
 {% block titulo_pagina %}Inventario{% endblock %}
@@ -63,8 +63,8 @@
     </div>
     <p class="texto-suave" style="font-size: 0.85rem; margin: 0.25rem 0 0.75rem;">Gestión de precios, stock, imágenes y códigos de barra.</p>
     <div class="acceso-admin-acciones">
-      <a href="/admin/inventario/producto/" class="btn btn-secundario btn-chico">Ver lista</a>
-      <a href="/admin/inventario/producto/add/" class="btn btn-primario btn-chico">+ Agregar producto</a>
+      <a href="{% url 'inventario:productos' %}" class="btn btn-secundario btn-chico">Ver lista</a>
+      <a href="{% url 'inventario:producto_crear' %}" class="btn btn-primario btn-chico">+ Agregar producto</a>
     </div>
   </div>
 
@@ -75,8 +75,8 @@
     </div>
     <p class="texto-suave" style="font-size: 0.85rem; margin: 0.25rem 0 0.75rem;">Categorías y subcategorías para organizar el inventario.</p>
     <div class="acceso-admin-acciones">
-      <a href="/admin/inventario/categoria/" class="btn btn-secundario btn-chico">Ver lista</a>
-      <a href="/admin/inventario/categoria/add/" class="btn btn-primario btn-chico">+ Agregar categoría</a>
+      <a href="{% url 'inventario:categorias' %}" class="btn btn-secundario btn-chico">Ver lista</a>
+      <a href="{% url 'inventario:categoria_crear' %}" class="btn btn-primario btn-chico">+ Agregar categoría</a>
     </div>
   </div>
 
@@ -87,8 +87,8 @@
     </div>
     <p class="texto-suave" style="font-size: 0.85rem; margin: 0.25rem 0 0.75rem;">Marcas asociadas y datos de contacto de proveedores.</p>
     <div class="acceso-admin-acciones">
-      <a href="/admin/inventario/marca/" class="btn btn-secundario btn-chico">Marcas</a>
-      <a href="/admin/inventario/proveedor/" class="btn btn-secundario btn-chico">Proveedores</a>
+      <a href="{% url 'inventario:marcas' %}" class="btn btn-secundario btn-chico">Marcas</a>
+      <a href="{% url 'inventario:proveedores' %}" class="btn btn-secundario btn-chico">Proveedores</a>
     </div>
   </div>
 </div>

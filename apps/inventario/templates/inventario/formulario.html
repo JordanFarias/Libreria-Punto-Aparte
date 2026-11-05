@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}{{ titulo }} - Punto Aparte{% endblock %}
+{% block titulo_pagina %}Inventario{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+  <link rel="stylesheet" href="{% static 'css/inventario.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="tarjeta-formulario">
+  <div class="formulario-cabecera">
+    <div>
+      <h2>{{ titulo }}</h2>
+      <p class="texto-suave">{{ subtitulo }}</p>
+    </div>
+    <a href="{{ volver_url }}" class="btn btn-secundario btn-chico">Volver</a>
+  </div>
+
+  {% if form.non_field_errors %}
+    <div class="mensaje mensaje-error">{{ form.non_field_errors }}</div>
+  {% endif %}
+
+  <form method="post" class="formulario-cuerpo"{% if archivos %} enctype="multipart/form-data"{% endif %}>
+    {% csrf_token %}
+    <div class="formulario-grid">
+      {% for field in form %}
+        <div class="campo{% if field.field.widget.input_type == 'checkbox' %} campo-check{% endif %}">
+          {% if field.field.widget.input_type == 'checkbox' %}
+            <label class="inventario-check" for="{{ field.id_for_label }}">
+              {{ field }} {{ field.label }}
+            </label>
+          {% else %}
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+          {% endif %}
+          {% if field.help_text %}<small class="texto-formulario">{{ field.help_text|safe }}</small>{% endif %}
+          {% if field.errors %}<p class="error">{{ field.errors.0 }}</p>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="formulario-acciones">
+      <a href="{{ volver_url }}" class="btn btn-secundario">Cancelar</a>
+      <button type="submit" class="btn btn-primario">Guardar</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

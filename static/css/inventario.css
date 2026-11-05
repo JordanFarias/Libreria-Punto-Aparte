@@ -1,6 +1,32 @@
 /* ==========================================================
-   Punto Aparte · Estilos de inventario (provisional)
+   Punto Aparte - Estilos de inventario
    ========================================================== */
+
+.inventario-filtros {
+  margin-bottom: 1.5rem;
+}
+
+.inventario-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.accion-en-linea {
+  display: inline;
+  margin: 0;
+}
+
+.fila-inactiva {
+  opacity: 0.65;
+}
+
+.inventario-volver {
+  margin-top: 1.25rem;
+}
 
 .barra-filtros {
   display: flex;
