@@ -93,7 +93,7 @@ La pantalla del cliente corre en una ventana secundaria del navegador en el mism
   "items": [
     {
       "nombre": "Cuaderno College 100 Hojas",
-      "foto": "/media/productos/cuaderno.jpg",
+      "foto_url": "/media/productos/cuaderno.jpg",
       "cantidad": 2,
       "precio": 1890,
       "subtotal": 3780
