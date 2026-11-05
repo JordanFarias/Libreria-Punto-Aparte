@@ -60,11 +60,6 @@ def calcular_totales(
     tasa_iva=None,
     precios_incluyen_iva=None,
 ) -> Totales:
-    """Calcula los totales a partir de los subtotales de cada línea.
-
-    ``tasa_iva`` y ``precios_incluyen_iva`` toman por defecto las reglas del
-    módulo (``reglas.py``); se pueden pasar explícitos para pruebas.
-    """
     tasa = reglas.TASA_IVA if tasa_iva is None else Decimal(tasa_iva)
     incluye = (
         reglas.PRECIOS_INCLUYEN_IVA

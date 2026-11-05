@@ -1,5 +1,6 @@
 """Servicios transaccionales del módulo de ventas."""
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, ROUND_HALF_UP
+from .constants import IVA_TASA
 
 from django.db import transaction
 from django.db.models import F
