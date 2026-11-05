@@ -1,0 +1,21 @@
+.promociones-pagina{max-width:1200px;margin:0 auto;padding:1.5rem}
+.promociones-cabecera{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.25rem}
+.promociones-cabecera h2{margin:0 0 .35rem}.promociones-cabecera p{margin:0}
+.promociones-tabla-contenedor,.promociones-formulario,.promociones-vacio{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio-grande);box-shadow:var(--sombra)}
+.promociones-tabla-contenedor{overflow-x:auto}.promociones-tabla{width:100%;border-collapse:collapse;min-width:760px}
+.promociones-tabla th,.promociones-tabla td{padding:.85rem 1rem;border-bottom:1px solid var(--borde);text-align:left;vertical-align:middle}
+.promociones-tabla th{font-size:.8rem;color:var(--texto-suave);font-weight:600}
+.promocion-imagen{width:88px;height:54px;object-fit:cover;border-radius:8px;background:var(--fondo)}
+.promocion-video{display:inline-grid;place-items:center;width:88px;height:54px;border-radius:8px;background:var(--azul-suave);color:var(--azul);font-size:.75rem;font-weight:700}
+.promocion-estado{display:inline-block;padding:.3rem .6rem;border-radius:999px;font-size:.78rem;font-weight:600}
+.promocion-estado.activa{background:var(--ok-suave);color:var(--ok)}.promocion-estado.inactiva{background:var(--rojo-suave);color:var(--rojo)}
+.promocion-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}.promocion-acciones form{margin:0}
+.promociones-vacio{text-align:center;padding:3rem 1rem}.promociones-vacio h3{margin-top:0}
+.promociones-formulario{max-width:760px;margin:0 auto;padding:1.5rem}
+.promocion-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.promocion-campos .campo:first-of-type,.promocion-campos .campo:nth-of-type(2){grid-column:1/-1}
+.promocion-campos .campo input:not([type=checkbox]){width:100%}
+.campo-checkbox{display:flex;align-items:center;gap:.6rem}.campo-checkbox input{width:1.1rem;height:1.1rem}
+.promocion-botones{grid-column:1/-1;display:flex;gap:.6rem;margin-top:.5rem}
+.promocion-actual{padding:.8rem;background:var(--fondo);border-radius:var(--radio);overflow-wrap:anywhere}
+@media(max-width:640px){.promociones-cabecera{align-items:flex-start;flex-direction:column}.promocion-campos{grid-template-columns:1fr}.promocion-campos .campo{grid-column:1/-1}}

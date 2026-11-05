@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Promociones de pantalla · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Promociones de pantalla{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/promociones.css' %}">{% endblock %}
+{% block contenido %}
+<section class="promociones-pagina">
+  <header class="promociones-cabecera"><div><h2>Promociones de pantalla</h2><p class="texto-suave">Administra imágenes y videos que aparecen en reposo en la pantalla del cliente.</p></div><a class="btn btn-primario" href="{% url 'pantalla:pantalla_admin:promocion_crear' %}">Nueva promoción</a></header>
+  {% if not promociones %}<div class="promociones-vacio"><h3>No hay promociones</h3><p class="texto-suave">Agrega una imagen o un video para la pantalla del cliente.</p></div>{% else %}
+  <div class="promociones-tabla-contenedor"><table class="promociones-tabla"><thead><tr><th>Vista previa</th><th>Título</th><th>Tipo</th><th>Duración</th><th>Orden</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+  {% for p in promociones %}<tr><td>{% if p.tipo_archivo == "video" %}<span class="promocion-video">VIDEO</span>{% else %}<img class="promocion-imagen" src="{{ p.ruta_archivo }}" alt="{{ p.titulo }}">{% endif %}</td><td>{{ p.titulo }}</td><td>{{ p.tipo_archivo|title }}</td><td>{{ p.duracion_segundos }} s</td><td>{{ p.orden }}</td><td><span class="promocion-estado {% if p.activo %}activa{% else %}inactiva{% endif %}">{% if p.activo %}Activa{% else %}Inactiva{% endif %}</span></td><td class="promocion-acciones">
+    <a class="btn btn-secundario btn-chico" href="{% url 'pantalla:pantalla_admin:promocion_editar' p.id %}">Editar</a>
+    <form method="post" action="{% url 'pantalla:pantalla_admin:promocion_estado' p.id %}">{% csrf_token %}<button class="btn btn-secundario btn-chico" type="submit">{% if p.activo %}Desactivar{% else %}Activar{% endif %}</button></form>
+    <form method="post" action="{% url 'pantalla:pantalla_admin:promocion_eliminar' p.id %}" onsubmit="return confirm('¿Eliminar esta promoción?')">{% csrf_token %}<button class="btn btn-peligro btn-chico" type="submit">Eliminar</button></form>
+  </td></tr>{% endfor %}</tbody></table></div>{% endif %}
+</section>
+{% endblock %}
