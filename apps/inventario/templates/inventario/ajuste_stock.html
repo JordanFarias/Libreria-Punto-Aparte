@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Ajustar stock · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Inventario{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/inventario.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="tarjeta-formulario">
+  <div class="formulario-cabecera">
+    <div>
+      <h2>Ajustar stock</h2>
+      <p class="texto-suave"><strong>{{ producto.nombre }}</strong> · SKU {{ producto.sku }}</p>
+    </div>
+    <a href="{% url 'inventario:inicio' %}" class="btn btn-secundario btn-chico">Volver</a>
+  </div>
+
+  <div class="ajuste-datos">
+    <div class="ajuste-dato"><span>Stock actual</span><strong>{{ producto.stock_actual }}</strong></div>
+    <div class="ajuste-dato"><span>Stock mínimo</span><strong>{{ producto.stock_minimo }}</strong></div>
+    <div class="ajuste-dato">
+      <span>Estado</span>
+      <strong>{% if producto.stock_actual == 0 %}Agotado{% elif producto.stock_bajo %}Bajo{% else %}Normal{% endif %}</strong>
+    </div>
+  </div>
+
+  {% if form.non_field_errors %}
+    <div class="mensaje mensaje-error">{% for err in form.non_field_errors %}{{ err }} {% endfor %}</div>
+  {% endif %}
+
+  <form method="post" class="formulario-cuerpo">
+    {% csrf_token %}
+    <div class="formulario-grid">
+      <div class="campo">
+        <label for="{{ form.tipo.id_for_label }}">{{ form.tipo.label }}</label>
+        {{ form.tipo }}
+        {% if form.tipo.errors %}<p class="error">{{ form.tipo.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.cantidad.id_for_label }}">{{ form.cantidad.label }}</label>
+        {{ form.cantidad }}
+        <small class="texto-formulario">{{ form.cantidad.help_text }}</small>
+        {% if form.cantidad.errors %}<p class="error">{{ form.cantidad.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo col-completa">
+        <label for="{{ form.motivo.id_for_label }}">{{ form.motivo.label }}</label>
+        {{ form.motivo }}
+        {% if form.motivo.errors %}<p class="error">{{ form.motivo.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo col-completa">
+        <label for="{{ form.comentario.id_for_label }}">{{ form.comentario.label }}</label>
+        {{ form.comentario }}
+        {% if form.comentario.errors %}<p class="error">{{ form.comentario.errors.0 }}</p>{% endif %}
+      </div>
+    </div>
+
+    <p class="texto-suave texto-formulario">Este ajuste queda registrado en auditoría con tu usuario, el motivo y el stock antes y después.</p>
+
+    <div class="formulario-acciones">
+      <a href="{% url 'inventario:inicio' %}" class="btn btn-secundario">Cancelar</a>
+      <button type="submit" class="btn btn-primario">Aplicar ajuste</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

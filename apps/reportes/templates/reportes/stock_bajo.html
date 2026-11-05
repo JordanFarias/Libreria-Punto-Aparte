@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Stock bajo · Reportes · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Reportes{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/reportes.css' %}">{% endblock %}
+{% block contenido %}
+<section class="reporte-pagina">
+  <header class="reporte-cabecera"><div><h2>Reporte de stock bajo</h2><p class="texto-suave">Productos activos con existencias iguales o inferiores a su stock mínimo.</p></div><div class="reporte-exportar"><a class="btn btn-secundario" href="{{ exportar_excel_url }}">Exportar Excel</a><a class="btn btn-primario" href="{{ exportar_pdf_url }}">Exportar PDF</a></div></header>
+
+  <div class="reporte-resumen"><span class="badge badge-alerta">{{ total_productos }} productos requieren revisión</span></div>
+
+  <form method="get" class="tarjeta reporte-filtros">
+    <div class="campo"><label for="reporte-q">Buscar</label><input id="reporte-q" name="q" type="search" value="{{ query }}" placeholder="Nombre, SKU o código de barras"></div>
+    <div class="campo"><label for="reporte-categoria">Categoría</label><select id="reporte-categoria" name="categoria"><option value="">Todas</option>{% for categoria in categorias %}<option value="{{ categoria.pk }}" {% if categoria_id == categoria.pk|stringformat:"s" %}selected{% endif %}>{{ categoria }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="reporte-marca">Marca</label><select id="reporte-marca" name="marca"><option value="">Todas</option>{% for marca in marcas %}<option value="{{ marca.pk }}" {% if marca_id == marca.pk|stringformat:"s" %}selected{% endif %}>{{ marca.nombre }}</option>{% endfor %}</select></div>
+    <button class="btn btn-secundario" type="submit">Filtrar</button>
+    {% if query or categoria_id or marca_id %}<a class="btn btn-secundario" href="{% url 'reportes:stock_bajo' %}">Limpiar</a>{% endif %}
+  </form>
+
+  {% if productos %}<div class="tabla-contenedor reporte-tabla-contenedor"><table class="reporte-tabla"><thead><tr><th>SKU</th><th>Código de barras</th><th>Producto</th><th>Categoría</th><th>Marca</th><th>Stock</th><th>Mínimo</th><th>Precio venta</th></tr></thead><tbody>
+    {% for producto in productos %}<tr><td>{{ producto.sku }}</td><td>{{ producto.codigo_barras|default:"—" }}</td><td><strong>{{ producto.nombre }}</strong></td><td>{{ producto.categoria.nombre }}</td><td>{{ producto.marca.nombre|default:"—" }}</td><td><span class="badge {% if producto.stock_actual == 0 %}badge-alerta{% else %}badge-info{% endif %}">{{ producto.stock_actual }}</span></td><td>{{ producto.stock_minimo }}</td><td>${{ producto.precio_venta|floatformat:0 }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="tarjeta reporte-vacio"><h3>No hay productos con stock bajo</h3><p class="texto-suave">Con estos filtros, todos los productos activos están sobre su stock mínimo.</p></div>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}{% if cliente %}Editar cliente{% else %}Nuevo cliente{% endif %} · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Clientes frecuentes{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/clientes.css' %}">{% endblock %}
+{% block contenido %}
+<section class="clientes-pagina"><div class="clientes-formulario">
+  <header class="clientes-cabecera"><div><h2>{% if cliente %}Editar cliente{% else %}Nuevo cliente{% endif %}</h2><p class="texto-suave">Nombre y teléfono son obligatorios; el RUT es opcional.</p></div><a class="btn btn-secundario" href="{% url 'clientes:lista' %}">Volver</a></header>
+  <form method="post" class="clientes-campos">{% csrf_token %}
+    {% for field in form %}<div class="campo"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="error">{{ error }}</p>{% endfor %}</div>{% endfor %}
+    <div class="clientes-botones"><button class="btn btn-primario" type="submit">Guardar cliente</button><a class="btn btn-secundario" href="{% url 'clientes:lista' %}">Cancelar</a></div>
+  </form>
+</div></section>
+{% endblock %}

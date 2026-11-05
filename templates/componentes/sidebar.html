@@ -27,6 +27,10 @@
     <a href="/auditoria/" class="{% if ns == 'auditoria' %}activo{% endif %}">
       {% include "componentes/icono.html" with nombre="auditoria" %} Auditoría
     </a>
+    <a href="{% url 'clientes:lista' %}" class="{% if ns == 'clientes' %}activo{% endif %}">
+      {% include "componentes/icono.html" with nombre="usuarios" %} Clientes
+    </a>
+
   </nav>
 
   <p class="sidebar-pie">

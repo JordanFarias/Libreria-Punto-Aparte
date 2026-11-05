@@ -81,3 +81,10 @@
 /* El modal se dibuja dentro de la celda "acciones" (td.acciones), que es nowrap y
    alineada a la derecha: sin esto el texto del modal no se ajusta al cuadro. */
 .modal-telon { white-space: normal; text-align: left; }
+
+/* ---------- Ajuste de stock ---------- */
+.ajuste-datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0 0 1.5rem; }
+.ajuste-dato { background: var(--azul-suave); border-radius: var(--radio); padding: 0.8rem 1rem; }
+.ajuste-dato span { display: block; font-size: 0.78rem; color: var(--texto-suave); }
+.ajuste-dato strong { font-size: 1.4rem; }
+@media (max-width: 600px) { .ajuste-datos { grid-template-columns: minmax(0, 1fr); } }

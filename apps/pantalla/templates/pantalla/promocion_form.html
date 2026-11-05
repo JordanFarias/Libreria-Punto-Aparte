@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}{% if promocion %}Editar promoción{% else %}Nueva promoción{% endif %} · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Promociones de pantalla{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/promociones.css' %}">{% endblock %}
+{% block contenido %}
+<section class="promociones-pagina"><div class="promociones-formulario">
+  <header class="promociones-cabecera"><div><h2>{% if promocion %}Editar promoción{% else %}Nueva promoción{% endif %}</h2><p class="texto-suave">Archivos admitidos: JPG, PNG, WEBP, GIF, MP4 y WEBM.</p></div><a class="btn btn-secundario" href="{% url 'pantalla:pantalla_admin:promociones_lista' %}">Volver</a></header>
+  {% if promocion.ruta_archivo %}<p class="promocion-actual">Archivo actual: <a href="{{ promocion.ruta_archivo }}" target="_blank" rel="noopener">{{ promocion.ruta_archivo }}</a>. Si no eliges otro, se conserva.</p>{% endif %}
+  <form method="post" enctype="multipart/form-data" class="promocion-campos">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="mensaje mensaje-error">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}<div class="campo {% if field.name == 'activo' %}campo-checkbox{% endif %}">
+      {% if field.name == "activo" %}{{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+      {% for error in field.errors %}<p class="error">{{ error }}</p>{% endfor %}
+    </div>{% endfor %}
+    <div class="promocion-botones"><button class="btn btn-primario" type="submit">Guardar promoción</button><a class="btn btn-secundario" href="{% url 'pantalla:pantalla_admin:promociones_lista' %}">Cancelar</a></div>
+  </form>
+</div></section>
+{% endblock %}

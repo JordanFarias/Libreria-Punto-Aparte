@@ -14,6 +14,10 @@
     <a href="/inventario/" class="{% if ns == 'inventario' %}activo{% endif %}">
       {% include "componentes/icono.html" with nombre="inventario" %} Inventario
     </a>
+    <a href="{% url 'clientes:lista' %}" class="{% if ns == 'clientes' %}activo{% endif %}">
+      {% include "componentes/icono.html" with nombre="usuarios" %} Clientes
+    </a>
+
   </nav>
 
   <div class="navbar-vendedor-usuario">

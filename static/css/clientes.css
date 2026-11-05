@@ -1,0 +1,18 @@
+.clientes-pagina{max-width:1100px;margin:0 auto;padding:1.5rem}
+.clientes-cabecera{display:flex;align-items:center;justify-content:space-between;gap:1.5rem;margin-bottom:1.75rem}
+.clientes-cabecera h2{margin:0 0 .35rem}.clientes-cabecera p{margin:0}
+.clientes-busqueda{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:end;gap:1rem;padding:1.25rem;margin:0 0 1.75rem;background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio-grande);box-shadow:var(--sombra)}
+.clientes-busqueda .sr-only{position:static;width:auto;height:auto;padding:0;margin:0 0 -.35rem;overflow:visible;clip:auto;white-space:normal;border:0;grid-column:1/-1;color:var(--texto);font-size:.9rem;font-weight:600}
+.clientes-busqueda input{width:100%;min-width:0;min-height:var(--alto-toque);padding:.7rem .9rem;border:1px solid var(--borde);border-radius:8px;background:var(--campo);color:var(--texto);font:inherit}
+.clientes-busqueda button,.clientes-busqueda .btn{min-height:var(--alto-toque);display:inline-flex;align-items:center;justify-content:center}
+.clientes-tabla-contenedor,.clientes-formulario,.clientes-vacio{background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio-grande);box-shadow:var(--sombra)}
+.clientes-tabla-contenedor{overflow-x:auto}.clientes-tabla{width:100%;border-collapse:collapse;min-width:620px}
+.clientes-tabla th,.clientes-tabla td{padding:.85rem 1rem;border-bottom:1px solid var(--borde);text-align:left;vertical-align:middle}
+.clientes-tabla th{font-size:.8rem;color:var(--texto-suave);font-weight:600}
+.clientes-acciones{display:flex;gap:.45rem;align-items:center}.clientes-acciones form{margin:0}
+.clientes-vacio{text-align:center;padding:3rem 1rem;margin-top:.75rem}.clientes-vacio h3{margin-top:0}
+.clientes-formulario{max-width:680px;margin:0 auto;padding:1.5rem}
+.clientes-campos{display:grid;gap:1rem}.clientes-campos .campo input{width:100%}
+.clientes-botones{display:flex;gap:.6rem;margin-top:.5rem}
+.clientes-paginacion{display:flex;align-items:center;justify-content:center;gap:1rem;padding:1rem}
+@media(max-width:600px){.clientes-cabecera{align-items:flex-start;flex-direction:column}.clientes-busqueda{grid-template-columns:1fr 1fr;gap:.85rem;padding:1rem}.clientes-busqueda .sr-only,.clientes-busqueda input{grid-column:1/-1}}
