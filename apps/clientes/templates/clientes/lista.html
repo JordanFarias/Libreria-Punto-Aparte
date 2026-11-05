@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Clientes frecuentes · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Clientes frecuentes{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/clientes.css' %}">{% endblock %}
+{% block contenido %}
+<section class="clientes-pagina">
+  <header class="clientes-cabecera"><div><h2>Clientes frecuentes</h2><p class="texto-suave">Busca y administra los datos de contacto de tus clientes.</p></div><a class="btn btn-primario" href="{% url 'clientes:crear' %}">Nuevo cliente</a></header>
+  <form method="get" class="clientes-busqueda"><label class="sr-only" for="clientes-q">Buscar cliente</label><input id="clientes-q" type="search" name="q" value="{{ query }}" placeholder="Nombre, teléfono o RUT" autocomplete="off"><button class="btn btn-secundario" type="submit">Buscar</button>{% if query %}<a class="btn btn-secundario" href="{% url 'clientes:lista' %}">Limpiar</a>{% endif %}</form>
+  {% if clientes %}<div class="clientes-tabla-contenedor"><table class="clientes-tabla"><thead><tr><th>Nombre</th><th>Teléfono</th><th>RUT</th><th>Acciones</th></tr></thead><tbody>
+    {% for cliente in clientes %}<tr><td>{{ cliente.nombre }}</td><td>{{ cliente.telefono }}</td><td>{{ cliente.rut|default:"—" }}</td><td class="clientes-acciones"><a class="btn btn-secundario btn-chico" href="{% url 'clientes:editar' cliente.pk %}">Editar</a><form method="post" action="{% url 'clientes:eliminar' cliente.pk %}" onsubmit="return confirm('¿Eliminar este cliente?')">{% csrf_token %}<button class="btn btn-peligro btn-chico" type="submit">Eliminar</button></form></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<div class="clientes-vacio"><h3>{% if query %}No se encontraron clientes{% else %}Todavía no hay clientes{% endif %}</h3><p class="texto-suave">{% if query %}Prueba con otro nombre, teléfono o RUT.{% else %}Agrega un cliente frecuente para tener sus datos a mano.{% endif %}</p></div>{% endif %}
+  {% if clientes.has_other_pages %}<nav class="clientes-paginacion" aria-label="Paginación">{% if clientes.has_previous %}<a class="btn btn-secundario btn-chico" href="?q={{ query|urlencode }}&amp;page={{ clientes.previous_page_number }}">Anterior</a>{% endif %}<span>Página {{ clientes.number }} de {{ clientes.paginator.num_pages }}</span>{% if clientes.has_next %}<a class="btn btn-secundario btn-chico" href="?q={{ query|urlencode }}&amp;page={{ clientes.next_page_number }}">Siguiente</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}
