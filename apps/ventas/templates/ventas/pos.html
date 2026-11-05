@@ -1,100 +1,87 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block titulo %}Punto de Venta · Punto Aparte{% endblock %}
-{% block titulo_pagina %}Punto de Venta{% endblock %}
+{% block titulo %}Punto de venta · Punto Aparte{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/pos.css' %}">
+  <link rel="stylesheet" href="{% static 'css/pos.css' %}">
 {% endblock %}
 
 {% block contenido %}
-<div class="pos-contenedor" data-pos-contenedor>
-  <!-- Columna izquierda: buscador y catálogo -->
-  <section class="pos-catalogo">
+<section id="pos" class="pos"
+         data-url-buscar="{% url 'ventas:api_buscar_producto' %}"
+         data-url-calcular="{% url 'ventas:api_calcular_carrito' %}"
+         data-url-cobrar="{% url 'ventas:api_cobrar' %}">
+  {% csrf_token %}
+
+  <div class="pos-principal">
     <div class="pos-buscador">
-      <input type="search" data-pos-buscar aria-label="Buscar producto"
-             autocomplete="off" spellcheck="false"
-             placeholder="Escanea el código o busca por nombre / SKU (F1)">
-      <p class="pos-ayuda texto-suave">
-        F1 buscar · F2 cambiar cantidad · F12 cobrar · Esc limpiar
-      </p>
+      <label for="pos-buscador" class="pos-etiqueta">Producto</label>
+      <input id="pos-buscador" type="text" autocomplete="off" autofocus
+             placeholder="Escanea el código de barras o escribe el nombre y presiona Enter">
+      <ul id="pos-sugerencias" class="pos-sugerencias" role="listbox" hidden></ul>
     </div>
-    <div class="pos-resultados" data-pos-resultados></div>
-  </section>
 
-  <!-- Columna derecha: ticket y totales -->
-  <aside class="pos-ticket" data-pos-ticket>
-    <header class="pos-ticket-cabecera">
-      <span>Venta actual</span>
-      <span class="badge badge-info" data-pos-contador>0 productos</span>
-    </header>
+    <div id="pos-error" class="pos-error" role="alert" hidden></div>
 
-    <div class="pos-ticket-cuerpo" data-pos-lineas></div>
+    <table class="pos-tabla">
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th class="pos-num">Precio</th>
+          <th class="pos-num">Cant. (F2)</th>
+          <th class="pos-num">Subtotal</th>
+          <th><span class="pos-solo-lector">Quitar</span></th>
+        </tr>
+      </thead>
+      <tbody id="pos-carrito">
+        <tr class="pos-vacio"><td colspan="5">El carrito está vacío.</td></tr>
+      </tbody>
+    </table>
+  </div>
 
-    <footer class="pos-ticket-pie">
-      <p class="pos-total-linea"><span>Total <small>(IVA incluido)</small></span></p>
-      <p class="pos-total" data-pos-total>$0</p>
-      <div class="pos-acciones">
-        <button type="button" class="btn btn-secundario" data-pos-cancelar>
-          Cancelar venta (Esc)
-        </button>
-        <button type="button" class="btn btn-acento" data-pos-cobrar data-abrir-modal="pos-modal-cobro" disabled>
-          Cobrar F12
-        </button>
-      </div>
-    </footer>
+  <aside class="pos-resumen" aria-label="Resumen de la venta">
+    <dl>
+      <dt>Subtotal</dt><dd id="pos-subtotal">$0</dd>
+      <dt>
+        <label for="pos-descuento-pct">Descuento (%)</label>
+        <input id="pos-descuento-pct" type="number" min="0" max="100" step="0.01" value="0" inputmode="decimal"{% if not puede_descontar %} disabled title="Solo un administrador puede aplicar descuentos"{% endif %}>
+      </dt>
+      <dd id="pos-descuento">$0</dd>
+      <dt>IVA</dt><dd id="pos-iva">$0</dd>
+      <dt class="pos-total-et">Total</dt><dd id="pos-total" class="pos-total">$0</dd>
+    </dl>
+    <p id="pos-aviso-iva" class="pos-aviso" hidden>
+      La regla de IVA aún no está definida; el total no se puede calcular.
+    </p>
+    <button id="pos-cobrar" type="button" class="pos-btn-cobrar" disabled>Cobrar (F4)</button>
+    <p class="pos-aviso">Atajos: Enter agrega · F2 cambia la cantidad · Supr quita la línea · F4 cobra.</p>
+    <p class="pos-aviso"><a href="{% url 'ventas:historial' %}">Historial de ventas</a></p>
   </aside>
-</div>
 
-<!-- Modal de cobro -->
-<div class="modal-telon pos-modal-cobro-telon" id="pos-modal-cobro" hidden
-     role="dialog" aria-modal="true" aria-labelledby="pos-cobro-titulo">
-  <div class="modal pos-modal">
-    <div class="modal-cabecera">
-      <h3 class="modal-titulo pos-titulo-cobro" id="pos-cobro-titulo">
-        Cobrar venta
-        <small class="pos-cobro-total" data-pos-cobro-total>$0</small>
-      </h3>
-      <button type="button" class="modal-cerrar" data-cerrar-modal aria-label="Cerrar modal">&times;</button>
+  <dialog id="pos-modal" class="pos-modal" aria-labelledby="pos-modal-titulo">
+    <h2 id="pos-modal-titulo">Cobrar venta</h2>
+    <p class="pos-modal-total">Total: <strong id="pos-modal-total">$0</strong></p>
+
+    <div id="pos-pagos"></div>
+    <button type="button" id="pos-agregar-pago" class="pos-btn-sec">+ Agregar medio de pago</button>
+
+    <dl class="pos-modal-resumen">
+      <dt>Pagado</dt><dd id="pos-pagado">$0</dd>
+      <dt>Pendiente</dt><dd id="pos-pendiente">$0</dd>
+      <dt>Vuelto</dt><dd id="pos-vuelto">$0</dd>
+    </dl>
+
+    <div id="pos-modal-error" class="pos-error" role="alert" hidden></div>
+
+    <div class="pos-modal-acciones">
+      <button type="button" id="pos-modal-cancelar" class="pos-btn-sec">Cancelar (Esc)</button>
+      <button type="button" id="pos-modal-confirmar" class="pos-btn-cobrar" disabled>Confirmar cobro</button>
     </div>
-
-    <div class="modal-cuerpo">
-      <div class="pos-cobro-fila">
-        <label class="pos-cobro-etiqueta" for="pos-recibido">Efectivo recibido</label>
-        <input type="number" id="pos-recibido" min="0" step="50"
-               inputmode="numeric" placeholder="0" data-pos-recibido>
-        <p class="pos-cobro-vuelto" data-pos-vuelto></p>
-      </div>
-
-      <div class="pos-cobro-rapido">
-        <button type="button" class="btn btn-secundario btn-chico" data-pos-monto="exacto">Monto exacto</button>
-        <button type="button" class="btn btn-secundario btn-chico" data-pos-monto="5000">$5.000</button>
-        <button type="button" class="btn btn-secundario btn-chico" data-pos-monto="10000">$10.000</button>
-        <button type="button" class="btn btn-secundario btn-chico" data-pos-monto="20000">$20.000</button>
-      </div>
-
-      <div class="pos-cobro-medios">
-        <button type="button" class="btn btn-primario" data-pos-medio>Confirmar Efectivo</button>
-        <button type="button" class="btn btn-primario" data-pos-medio>Confirmar Tarjeta</button>
-        <button type="button" class="btn btn-primario" data-pos-medio>Confirmar Transferencia</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Estado venta finalizada -->
-<div class="pos-gracias" hidden role="status" data-pos-gracias>
-  <div class="pos-gracias-panel">
-    <span class="pos-gracias-punto"></span>
-    <h2>¡Gracias por su compra!</h2>
-    <p class="pos-gracias-total" data-pos-gracias-total>$0</p>
-    <button type="button" class="btn-pildora" data-pos-gracias-listo>Volver a la caja</button>
-  </div>
-</div>
+  </dialog>
+</section>
 {% endblock %}
 
 {% block extra_js %}
-<script>window.__POS_ESTADO_INICIAL = "{{ estado|escapejs }}";</script>
-<script src="{% static 'js/pos.js' %}"></script>
+  <script src="{% static 'js/pos.js' %}"></script>
 {% endblock %}

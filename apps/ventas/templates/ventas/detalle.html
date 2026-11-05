@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load static ventas_extras %}
+
+{% block titulo %}Venta #{{ venta.pk }} · Punto Aparte{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/pos.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<section class="hv">
+  <h1>Venta #{{ venta.pk }}
+    <span class="hv-estado hv-estado-{{ venta.estado }}">{{ venta.get_estado_display }}</span>
+  </h1>
+
+  <p>
+    <strong>Fecha:</strong> {{ venta.creada|date:"d/m/Y H:i" }} ·
+    <strong>Vendedor:</strong> {{ venta.vendedor.get_full_name|default:venta.vendedor.username }}
+  </p>
+
+  {% if venta.esta_anulada %}
+    <div class="pos-error">
+      <strong>Venta anulada</strong> el {{ venta.fecha_anulacion|date:"d/m/Y H:i" }}
+      por {{ venta.anulada_por.get_full_name|default:venta.anulada_por.username }}.<br>
+      Motivo: {{ venta.motivo_anulacion }}
+    </div>
+  {% endif %}
+
+  <table class="pos-tabla">
+    <thead>
+      <tr><th>Producto</th><th class="pos-num">Cantidad</th><th class="pos-num">Precio</th><th class="pos-num">Subtotal</th></tr>
+    </thead>
+    <tbody>
+      {% for d in venta.detalles.all %}
+        <tr>
+          <td>{{ d.producto.nombre }} <small class="pos-sku">{{ d.producto.sku }}</small></td>
+          <td class="pos-num">{{ d.cantidad }}</td>
+          <td class="pos-num">{{ d.precio_unitario|clp }}</td>
+          <td class="pos-num">{{ d.subtotal|clp }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="hv-columnas">
+    <div>
+      <h2>Pagos</h2>
+      <ul>
+        {% for p in venta.pagos.all %}
+          <li>{{ p.get_medio_display }}: {{ p.monto|clp }}
+            {% if p.monto_entregado %}(entregado {{ p.monto_entregado|clp }}){% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% if vuelto %}<p><strong>Vuelto:</strong> {{ vuelto|clp }}</p>{% endif %}
+    </div>
+    <dl class="pos-modal-resumen">
+      <dt>Subtotal</dt><dd>{{ venta.subtotal|clp }}</dd>
+      <dt>Descuento</dt><dd>{{ venta.descuento|clp }}</dd>
+      <dt>IVA</dt><dd>{{ venta.iva|clp }}</dd>
+      <dt><strong>Total</strong></dt><dd><strong>{{ venta.total|clp }}</strong></dd>
+    </dl>
+  </div>
+
+  {% if es_admin and not venta.esta_anulada %}
+    <form method="post" action="{% url 'ventas:anular' venta.pk %}" class="hv-anular"
+          onsubmit="return confirm('¿Anular la venta completa? Se repondrá el stock y no se puede deshacer.');">
+      {% csrf_token %}
+      <label for="motivo">Motivo de la anulación (obligatorio)</label>
+      <textarea id="motivo" name="motivo" rows="2" required></textarea>
+      <button type="submit" class="pos-btn-peligro">Anular venta</button>
+    </form>
+  {% endif %}
+
+  <p><a href="{% url 'ventas:historial' %}">← Volver al historial</a></p>
+</section>
+{% endblock %}
