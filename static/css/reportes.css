@@ -1,0 +1,198 @@
+/* ==========================================================
+   Reportes de venta
+   ========================================================== */
+.encabezado-reporte {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.reporte-acciones {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.reporte-filtros {
+  margin-bottom: 1.5rem;
+}
+
+.reporte-filtros .barra-filtros {
+  margin-bottom: 0;
+}
+
+.reporte-periodo {
+  margin: 0.9rem 0 0;
+  font-size: 0.85rem;
+}
+
+.reporte-kpi-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 1.5rem;
+}
+
+.reporte-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.reporte-panel {
+  padding: 1.35rem 1.5rem;
+}
+
+.reporte-panel-ancho {
+  grid-column: 1 / -1;
+}
+
+.reporte-titulo {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.reporte-barras {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.reporte-barra-fila {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) 12rem;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.reporte-barra-etiqueta {
+  color: var(--texto-suave);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.reporte-barra-pista {
+  height: 0.8rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--azul-suave);
+}
+
+.reporte-barra-pista span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--azul);
+}
+
+.reporte-barra-valor {
+  color: var(--texto);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.reporte-barra-valor small {
+  display: inline-block;
+  margin-left: 0.35rem;
+  color: var(--texto-suave);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.reporte-tabla-mini table {
+  box-shadow: none;
+}
+
+.reporte-tabla-mini th,
+.reporte-tabla-mini td {
+  padding: 0.6rem 0.65rem;
+}
+
+.reporte-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.reporte-destacado {
+  font-weight: 600;
+}
+
+.reporte-ventas {
+  margin-bottom: 2rem;
+}
+
+.reporte-cabecera-tabla {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.reporte-cabecera-tabla .reporte-titulo {
+  margin-bottom: 0.2rem;
+}
+
+.reporte-cabecera-tabla p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 1100px) {
+  .reporte-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .reporte-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .reporte-panel-ancho {
+    grid-column: auto;
+  }
+
+  .reporte-barra-fila {
+    grid-template-columns: 3rem minmax(0, 1fr);
+  }
+
+  .reporte-barra-valor {
+    grid-column: 2;
+    text-align: left;
+  }
+}
+
+@media (max-width: 560px) {
+  .reporte-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .sidebar,
+  .topbar,
+  .reporte-acciones,
+  .reporte-filtros,
+  .paginacion {
+    display: none !important;
+  }
+
+  body.layout-admin {
+    padding-left: 0;
+  }
+
+  .reporte-panel,
+  .reporte-ventas {
+    box-shadow: none;
+    border: 1px solid var(--borde);
+    break-inside: avoid;
+  }
+}

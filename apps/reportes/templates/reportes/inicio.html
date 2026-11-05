@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% load static ventas_extras %}
+
+{% block titulo %}Reportes · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Reportes de Venta{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+  <link rel="stylesheet" href="{% static 'css/reportes.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="encabezado encabezado-reporte">
+  <div>
+    <h2>Reporte de ventas</h2>
+    <p class="texto-suave">Resumen de ventas, medios de pago y productos vendidos en el período seleccionado.</p>
+  </div>
+  <div class="reporte-acciones">
+    <a class="btn btn-secundario btn-chico" href="{% url 'reportes:exportar_excel' %}?{{ consulta }}">
+      {% include "componentes/icono.html" with nombre="reportes" %} Exportar Excel
+    </a>
+    <a class="btn btn-primario btn-chico" href="{% url 'reportes:exportar_pdf' %}?{{ consulta }}">
+      {% include "componentes/icono.html" with nombre="boleta" %} Exportar PDF
+    </a>
+  </div>
+</div>
+
+<div class="tarjeta reporte-filtros">
+  <form method="get" class="barra-filtros">
+    <div class="campo">
+      <label for="filtro-desde" class="campo-etiqueta">Desde</label>
+      <input id="filtro-desde" type="date" name="desde" value="{{ reporte.desde|date:'Y-m-d' }}">
+    </div>
+    <div class="campo">
+      <label for="filtro-hasta" class="campo-etiqueta">Hasta</label>
+      <input id="filtro-hasta" type="date" name="hasta" value="{{ reporte.hasta|date:'Y-m-d' }}">
+    </div>
+    <div class="campo">
+      <label for="filtro-vendedor" class="campo-etiqueta">Vendedor</label>
+      <select id="filtro-vendedor" name="vendedor">
+        <option value="">Todos los vendedores</option>
+        {% for u in vendedores %}
+          <option value="{{ u.pk }}"{% if vendedor_id == u.pk|stringformat:"s" %} selected{% endif %}>
+            {{ u.get_full_name|default:u.username }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="barra-filtros-acciones">
+      <button type="submit" class="btn btn-primario btn-chico">Aplicar filtros</button>
+      <a href="{% url 'reportes:inicio' %}" class="btn btn-secundario btn-chico">Limpiar</a>
+    </div>
+  </form>
+  <p class="reporte-periodo texto-suave">
+    Mostrando del <strong>{{ reporte.desde|date:"d/m/Y" }}</strong>
+    al <strong>{{ reporte.hasta|date:"d/m/Y" }}</strong>.
+  </p>
+</div>
+
+<div class="kpi-grid reporte-kpi-grid">
+  <div class="kpi">
+    <div class="kpi-icono">
+      {% include "componentes/icono.html" with nombre="reportes" %}
+    </div>
+    <div>
+      <p class="kpi-etiqueta">Ventas completadas</p>
+      <p class="kpi-valor">{{ reporte.cantidad_ventas }}</p>
+      <p class="kpi-detalle">{{ reporte.unidades_vendidas }} unidades vendidas</p>
+    </div>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi-icono">
+      {% include "componentes/icono.html" with nombre="boleta" %}
+    </div>
+    <div>
+      <p class="kpi-etiqueta">Total vendido</p>
+      <p class="kpi-valor">{{ reporte.total_vendido|clp }}</p>
+      <p class="kpi-detalle">Subtotal {{ reporte.subtotal_vendido|clp }} · IVA {{ reporte.iva_total|clp }}</p>
+    </div>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi-icono">
+      {% include "componentes/icono.html" with nombre="caja" %}
+    </div>
+    <div>
+      <p class="kpi-etiqueta">Ticket promedio</p>
+      <p class="kpi-valor">{{ reporte.ticket_promedio|clp }}</p>
+      <p class="kpi-detalle">Por venta completada</p>
+    </div>
+  </div>
+
+  <div class="kpi">
+    <div class="kpi-icono {% if reporte.cantidad_anuladas %}rojo{% endif %}">
+      {% include "componentes/icono.html" with nombre="alerta" %}
+    </div>
+    <div>
+      <p class="kpi-etiqueta">Ventas anuladas</p>
+      <p class="kpi-valor">{{ reporte.cantidad_anuladas }}</p>
+      <p class="kpi-detalle">{{ reporte.total_anulado|clp }} anulados</p>
+    </div>
+  </div>
+</div>
+
+<div class="reporte-grid">
+  <section class="tarjeta reporte-panel reporte-panel-ancho">
+    <h3 class="reporte-titulo">Ventas por día</h3>
+    <div class="reporte-barras">
+      {% for dia in reporte.por_dia %}
+        <div class="reporte-barra-fila">
+          <span class="reporte-barra-etiqueta">{{ dia.fecha|date:"d/m" }}</span>
+          <div class="reporte-barra-pista" aria-hidden="true">
+            <span style="width: {{ dia.porcentaje }}%"></span>
+          </div>
+          <span class="reporte-barra-valor">
+            {{ dia.total|clp }}
+            <small>{{ dia.cantidad }} venta{{ dia.cantidad|pluralize:"s" }}</small>
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="tarjeta reporte-panel">
+    <h3 class="reporte-titulo">Ventas por vendedor</h3>
+    <div class="tabla-responsive reporte-tabla-mini">
+      <table class="tabla-hover">
+        <thead>
+          <tr><th>Vendedor</th><th class="reporte-num">Ventas</th><th class="reporte-num">Total</th></tr>
+        </thead>
+        <tbody>
+          {% for fila in reporte.por_vendedor %}
+            <tr>
+              <td>{{ fila.nombre }}</td>
+              <td class="reporte-num">{{ fila.cantidad }}</td>
+              <td class="reporte-num reporte-destacado">{{ fila.total|clp }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3" class="texto-suave">Sin ventas en el período.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="tarjeta reporte-panel">
+    <h3 class="reporte-titulo">Medios de pago</h3>
+    <div class="tabla-responsive reporte-tabla-mini">
+      <table class="tabla-hover">
+        <thead>
+          <tr><th>Medio</th><th class="reporte-num">Pagos</th><th class="reporte-num">Total</th></tr>
+        </thead>
+        <tbody>
+          {% for fila in reporte.por_medio %}
+            <tr>
+              <td>{{ fila.nombre }}</td>
+              <td class="reporte-num">{{ fila.cantidad }}</td>
+              <td class="reporte-num reporte-destacado">{{ fila.total|clp }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3" class="texto-suave">Sin pagos en el período.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="tarjeta reporte-panel reporte-panel-ancho">
+    <h3 class="reporte-titulo">Top productos</h3>
+    <div class="tabla-responsive">
+      <table class="tabla-hover">
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Producto</th>
+            <th class="reporte-num">Cantidad</th>
+            <th class="reporte-num">Subtotal</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for producto in reporte.top_productos %}
+            <tr>
+              <td><strong>{{ producto.sku }}</strong></td>
+              <td>{{ producto.nombre }}</td>
+              <td class="reporte-num">{{ producto.cantidad }}</td>
+              <td class="reporte-num reporte-destacado">{{ producto.total|clp }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="texto-suave">Sin productos vendidos en el período.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<div class="tarjeta reporte-panel reporte-ventas">
+  <div class="reporte-cabecera-tabla">
+    <div>
+      <h3 class="reporte-titulo">Detalle de ventas</h3>
+      <p class="texto-suave">Incluye ventas completadas y anuladas del período.</p>
+    </div>
+    <span class="badge badge-info">{{ pagina.paginator.count }} registro{{ pagina.paginator.count|pluralize:"s" }}</span>
+  </div>
+
+  <div class="tabla-responsive">
+    <table class="tabla-hover">
+      <thead>
+        <tr>
+          <th>N°</th>
+          <th>Fecha</th>
+          <th>Vendedor</th>
+          <th>Estado</th>
+          <th>Pago</th>
+          <th class="reporte-num">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for venta in pagina %}
+          <tr>
+            <td><a href="{% url 'ventas:detalle' venta.pk %}"><strong>#{{ venta.pk }}</strong></a></td>
+            <td>{{ venta.creada|date:"d/m/Y H:i" }}</td>
+            <td>{{ venta.vendedor.get_full_name|default:venta.vendedor.username }}</td>
+            <td>
+              {% if venta.estado == "anulada" %}
+                <span class="badge badge-cancelado">Anulada</span>
+              {% else %}
+                <span class="badge badge-ok">Completada</span>
+              {% endif %}
+            </td>
+            <td>
+              {% for pago in venta.pagos.all %}
+                {{ pago.get_medio_display }}{% if not forloop.last %}, {% endif %}
+              {% empty %}
+                <span class="texto-suave">—</span>
+              {% endfor %}
+            </td>
+            <td class="reporte-num reporte-destacado">{{ venta.total|clp }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6">
+              {% include "componentes/estado_vacio.html" with titulo="Sin ventas en el período" mensaje="Prueba con otro rango de fechas o selecciona todos los vendedores." icono="reportes" %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% include "componentes/paginacion.html" with page_obj=pagina query_extra=consulta %}
+</div>
+{% endblock %}
