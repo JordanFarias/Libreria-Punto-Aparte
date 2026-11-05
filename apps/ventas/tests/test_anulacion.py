@@ -1,5 +1,3 @@
-from decimal import Decimal as D
-
 import pytest
 from django.db import IntegrityError, transaction
 

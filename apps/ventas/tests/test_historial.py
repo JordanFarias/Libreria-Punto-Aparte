@@ -133,6 +133,7 @@ def test_raiz_de_ventas_lleva_al_pos(cliente_vendedor):
 
 def test_filtro_clp():
     from decimal import Decimal
+
     from apps.ventas.templatetags.ventas_extras import clp
     assert clp(Decimal("12345")) == "$12.345" and clp(0) == "$0" and clp(1234567) == "$1.234.567"
     assert clp(None) == "—" and clp("x") == "—" and clp(-5000) == "-$5.000"

@@ -1,6 +1,5 @@
+from decimal import ROUND_HALF_UP, Decimal
 
-from decimal import Decimal, ROUND_HALF_UP
-from .constants import IVA_TASA
 # Tasa de IVA como fracción (Decimal). None = no definida.
 TASA_IVA = Decimal("0.19")
 

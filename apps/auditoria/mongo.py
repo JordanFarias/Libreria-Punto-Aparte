@@ -18,8 +18,8 @@ def get_client():
     if _client is None:
         _client = MongoClient(
             settings.MONGO_URI,
-            serverSelectionTimeoutMS=1500,
-            connectTimeoutMS=1500,
+            serverSelectionTimeoutMS=500,
+            connectTimeoutMS=500,
         )
     return _client
 

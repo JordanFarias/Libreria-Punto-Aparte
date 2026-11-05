@@ -41,6 +41,3 @@ class VentaYaAnulada(ErrorDeVentas):
 
 class MotivoObligatorio(ErrorDeVentas):
     """La anulación exige un motivo."""
-
-class InvalidOperation(Exception):
-    """Raised when an invalid operation is performed on a Decimal object."""

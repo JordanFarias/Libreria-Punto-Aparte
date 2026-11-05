@@ -7,9 +7,16 @@ from apps.ventas.excepciones import DescuentoInvalido
 from apps.ventas.pricing import calcular_totales, normalizar_porcentaje
 
 
-def test_sin_descuento_ni_iva_definido():
+def test_iva_incluido_por_defecto():
     t = calcular_totales([D("10000"), D("5000")])
     assert (t.subtotal, t.descuento) == (D("15000"), D("0"))
+    assert (t.iva, t.total) == (D("2395"), D("15000"))
+    assert not t.iva_pendiente
+
+
+def test_iva_pendiente_si_no_hay_tasa(monkeypatch):
+    monkeypatch.setattr(reglas, "TASA_IVA", None)
+    t = calcular_totales([D("10000")])
     assert t.iva is None and t.total is None and t.iva_pendiente
 
 

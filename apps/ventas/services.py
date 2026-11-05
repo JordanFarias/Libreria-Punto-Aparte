@@ -1,6 +1,5 @@
 """Servicios transaccionales del módulo de ventas."""
-from decimal import Decimal, ROUND_HALF_UP
-from .constants import IVA_TASA
+from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.db.models import F
@@ -14,7 +13,6 @@ from .excepciones import (
     PagoInvalido,
     ReglaPendiente,
     SinPermiso,
-    InvalidOperation,
     VentaYaAnulada,
 )
 from .models import DetalleVenta, Pago, Venta
@@ -145,7 +143,7 @@ def crear_venta(usuario, items, pagos, descuento_pct=0):
         }
         lineas = armar_lineas(cantidades, bloqueados)  # revalida stock bajo bloqueo
 
-        totales = calcular_totales((l.subtotal for l in lineas), pct)
+        totales = calcular_totales((linea.subtotal for linea in lineas), pct)
         if totales.iva_pendiente:
             raise ReglaPendiente("La regla de IVA aún no está definida")
 
@@ -162,12 +160,12 @@ def crear_venta(usuario, items, pagos, descuento_pct=0):
             [
                 DetalleVenta(
                     venta=venta,
-                    producto=l.producto,
-                    cantidad=l.cantidad,
-                    precio_unitario=l.precio_unitario,
-                    subtotal=l.subtotal,
+                    producto=linea.producto,
+                    cantidad=linea.cantidad,
+                    precio_unitario=linea.precio_unitario,
+                    subtotal=linea.subtotal,
                 )
-                for l in lineas
+                for linea in lineas
             ]
         )
         Pago.objects.bulk_create(

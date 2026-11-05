@@ -8,7 +8,11 @@ from django.test.utils import CaptureQueriesContext
 from apps.inventario.models import Producto
 from apps.ventas import integraciones, reglas, services
 from apps.ventas.excepciones import (
-    CarritoInvalido, PagoInvalido, ReglaPendiente, SinPermiso, StockInsuficiente,
+    CarritoInvalido,
+    PagoInvalido,
+    ReglaPendiente,
+    SinPermiso,
+    StockInsuficiente,
 )
 from apps.ventas.models import DetalleVenta, Pago, Venta
 

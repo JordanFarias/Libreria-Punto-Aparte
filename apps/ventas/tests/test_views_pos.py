@@ -52,7 +52,7 @@ def test_calcular_ok_con_descuento(cliente_admin, crear_producto):
     d = r.json()
     assert r.status_code == 200
     assert (d["subtotal"], d["descuento"]) == ("20000", "2000")
-    assert d["iva"] is None and d["total"] is None and d["iva_pendiente"] is True
+    assert (d["iva"], d["total"]) == ("2874", "18000") and d["iva_pendiente"] is False
     assert d["lineas"][0]["subtotal"] == "20000"
 
 

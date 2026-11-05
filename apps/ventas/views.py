@@ -92,7 +92,7 @@ def api_calcular_carrito(request):
         if pct > 0 and not es_admin(request.user):
             return _error(MENSAJE_DESCUENTO, 403)
         lineas = validar_items(datos.get("items", []))
-        totales = calcular_totales((l.subtotal for l in lineas), pct)
+        totales = calcular_totales((linea.subtotal for linea in lineas), pct)
     except StockInsuficiente as exc:
         return _error(str(exc), 409, producto_id=exc.producto_id)
     except (CarritoInvalido, DescuentoInvalido) as exc:
@@ -102,15 +102,15 @@ def api_calcular_carrito(request):
         {
             "lineas": [
                 {
-                    "producto_id": l.producto.pk,
-                    "sku": l.producto.sku,
-                    "nombre": l.producto.nombre,
-                    "cantidad": l.cantidad,
-                    "precio_unitario": _dinero(l.precio_unitario),
-                    "subtotal": _dinero(l.subtotal),
-                    "stock": l.producto.stock_actual,
+                    "producto_id": linea.producto.pk,
+                    "sku": linea.producto.sku,
+                    "nombre": linea.producto.nombre,
+                    "cantidad": linea.cantidad,
+                    "precio_unitario": _dinero(linea.precio_unitario),
+                    "subtotal": _dinero(linea.subtotal),
+                    "stock": linea.producto.stock_actual,
                 }
-                for l in lineas
+                for linea in lineas
             ],
             "subtotal": _dinero(totales.subtotal),
             "descuento": _dinero(totales.descuento),
