@@ -1,4 +1,7 @@
 """Vistas del módulo de reportes (solo administradores)."""
+import csv
+from io import StringIO
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
@@ -11,7 +14,7 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.auditoria.servicio import registrar_evento
 from apps.usuarios.permisos import ADMIN, rol_requerido
 
-from .consultas import construir_cierre, construir_reporte
+from .consultas import construir_cierre, construir_inventario, construir_reporte
 from .exportadores import construir_excel, construir_pdf
 
 
@@ -131,3 +134,88 @@ def exportar_pdf(request):
     reporte = construir_reporte(desde, hasta, vendedor)
     nombre = f"reporte_ventas_{desde:%Y%m%d}_{hasta:%Y%m%d}.pdf"
     return _respuesta(construir_pdf(reporte), "application/pdf", nombre)
+
+
+# ==========================================================
+# Reporte de inventario
+# ==========================================================
+
+@rol_requerido(ADMIN)
+@require_GET
+def inventario_vista(request):
+    categoria_id = request.GET.get("categoria", "").strip()
+    estado = request.GET.get("estado", "todos")
+    reporte = construir_inventario(categoria_id, estado)
+    consulta = request.GET.copy()
+    consulta.pop("page", None)
+    contexto = {
+        "reporte": reporte,
+        "estado": estado,
+        "categoria_id": categoria_id,
+        "estados_inventario": [
+            ("todos", "Todos"),
+            ("bajo", "Stock bajo"),
+            ("agotado", "Agotados"),
+        ],
+        "consulta": consulta.urlencode(),
+    }
+    return render(request, "reportes/inventario.html", contexto)
+
+
+@rol_requerido(ADMIN)
+@require_GET
+def exportar_inventario_csv(request):
+    categoria_id = request.GET.get("categoria", "").strip()
+    estado = request.GET.get("estado", "todos")
+    reporte = construir_inventario(categoria_id, estado)
+
+    buffer = StringIO()
+    escritor = csv.writer(buffer, delimiter=";")
+    escritor.writerow(
+        [
+            "SKU",
+            "Producto",
+            "Categoria",
+            "Marca",
+            "Stock actual",
+            "Stock minimo",
+            "Precio costo",
+            "Precio venta",
+            "Valor costo",
+            "Valor venta",
+        ]
+    )
+    for fila in reporte.filas:
+        escritor.writerow(
+            [
+                fila["sku"],
+                fila["nombre"],
+                fila["categoria"],
+                fila["marca"],
+                fila["stock_actual"],
+                fila["stock_minimo"],
+                fila["precio_costo"],
+                fila["precio_venta"],
+                fila["valor_costo"],
+                fila["valor_venta"],
+            ]
+        )
+    escritor.writerow([])
+    escritor.writerow(
+        [
+            "TOTAL",
+            "",
+            "",
+            "",
+            reporte.unidades,
+            "",
+            "",
+            "",
+            reporte.valor_costo,
+            reporte.valor_venta,
+        ]
+    )
+
+    respuesta = HttpResponse(buffer.getvalue(), content_type="text/csv; charset=utf-8")
+    respuesta["Content-Disposition"] = 'attachment; filename="reporte_inventario.csv"'
+    return respuesta

@@ -25,6 +25,8 @@ class Venta(models.Model):
     descuento = models.DecimalField(max_digits=12, decimal_places=0, default=0)
     iva = models.DecimalField(max_digits=12, decimal_places=0)
     total = models.DecimalField(max_digits=12, decimal_places=0)
+    # Nota breve opcional de la venta (ej: "facturar a bodega norte").
+    nota = models.CharField(max_length=280, blank=True)
 
     estado = models.CharField(
         max_length=12, choices=Estado.choices, default=Estado.COMPLETADA

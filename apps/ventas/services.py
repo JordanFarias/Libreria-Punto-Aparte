@@ -16,7 +16,7 @@ from .excepciones import (
     VentaYaAnulada,
 )
 from .models import DetalleVenta, Pago, Venta
-from .pricing import calcular_totales, normalizar_porcentaje
+from .pricing import calcular_totales, normalizar_monto_descuento, normalizar_porcentaje
 from .validacion import normalizar_documento
 
 ADMIN = "admin"
@@ -138,14 +138,16 @@ def _reponer_stock(cantidades):
         )
 
 
-def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None):
+def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
+                descuento_monto=None, nota=""):
     """Registra una venta completa de forma atómica.
 
-    1. Valida la forma del carrito, el porcentaje de descuento y el documento
-       (boleta por defecto; factura exige RUT módulo 11 + datos del receptor).
+    1. Valida la forma del carrito, el descuento (% o monto fijo, excluyentes
+       entre sí) y el documento (boleta por defecto; factura exige RUT
+       módulo 11 + datos del receptor).
     2. Bloquea los productos con ``select_for_update()`` ordenados por ID
        (evita deadlocks) y vuelve a validar existencia, estado y stock.
-    3. Calcula totales y valida pagos (con datos del terminal no integrado).
+    3. Calcula totales (el descuento nunca supera el subtotal) y valida pagos.
     4. Crea Venta, DetalleVenta y Pago, y descuenta el stock.
     Cualquier error revierte todo. La notificación a la pantalla se ejecuta
     solo después del commit.
@@ -155,10 +157,16 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None):
         raise CarritoInvalido("El carrito está vacío")
 
     pct = normalizar_porcentaje(descuento_pct)
-    if pct > 0 and not es_admin(usuario):
+    monto = (
+        normalizar_monto_descuento(descuento_monto)
+        if descuento_monto not in (None, "", 0, "0")
+        else Decimal("0")
+    )
+    if (pct > 0 or monto > 0) and not es_admin(usuario):
         raise SinPermiso("Solo un administrador puede aplicar descuentos")
 
     documento = normalizar_documento(documento)
+    nota = (str(nota) if nota is not None else "").strip()[:280]
 
     with transaction.atomic():
         Producto = modelo_producto()
@@ -170,7 +178,11 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None):
         }
         lineas = armar_lineas(cantidades, bloqueados)  # revalida stock bajo bloqueo
 
-        totales = calcular_totales((linea.subtotal for linea in lineas), pct)
+        totales = calcular_totales(
+            (linea.subtotal for linea in lineas),
+            pct,
+            descuento_monto=monto or None,
+        )
         if totales.iva_pendiente:
             raise ReglaPendiente("La regla de IVA aún no está definida")
 
@@ -182,6 +194,7 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None):
             descuento=totales.descuento,
             iva=totales.iva,
             total=totales.total,
+            nota=nota,
             tipo_documento=documento["tipo_documento"],
             rut_receptor=documento["rut_receptor"],
             razon_social=documento["razon_social"],
@@ -216,7 +229,21 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None):
         _descontar_stock(cantidades)
 
         total = venta.total
-        transaction.on_commit(lambda: integraciones.notificar_venta_finalizada(total))
+        vuelto = venta.vuelto
+        pagos = [
+            {
+                "medio": medio,
+                "medio_display": Pago.Medio(medio).label,
+                "monto": monto,
+                "monto_entregado": entregado,
+            }
+            for medio, monto, entregado, _, _ in pagos_resueltos
+        ]
+        transaction.on_commit(
+            lambda: integraciones.notificar_venta_finalizada(
+                total, vuelto=vuelto, pagos=pagos
+            )
+        )
     return venta
 
 

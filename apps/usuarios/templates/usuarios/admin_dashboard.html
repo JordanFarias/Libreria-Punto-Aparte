@@ -2,7 +2,7 @@
 {% load static ventas_extras %}
 {% block titulo %}Inicio · Punto Aparte{% endblock %}
 {% block titulo_pagina %}Inicio{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/usuarios.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/usuarios.css' %}?v=20261113">{% endblock %}
 
 {% block contenido %}
 <div class="encabezado">
@@ -61,11 +61,13 @@
 
 <h3 class="seccion-titulo">Accesos rápidos</h3>
 <div class="accesos">
-  <a class="acceso" href="/ventas/">{% include "componentes/icono.html" with nombre="caja" %} Abrir la caja</a>
-  <a class="acceso" href="/inventario/">{% include "componentes/icono.html" with nombre="inventario" %} Gestionar inventario</a>
-  <a class="acceso" href="/usuarios/gestion/">{% include "componentes/icono.html" with nombre="usuarios" %} Administrar usuarios</a>
-  <a class="acceso" href="/pantalla/admin/">{% include "componentes/icono.html" with nombre="promociones" %} Promociones de la pantalla</a>
-  <a class="acceso" href="/reportes/">{% include "componentes/icono.html" with nombre="reportes" %} Ver reportes</a>
-  <a class="acceso" href="/auditoria/">{% include "componentes/icono.html" with nombre="auditoria" %} Auditoría</a>
+  <a class="acceso" href="{% url 'ventas:pos' %}">{% include "componentes/icono.html" with nombre="caja" %} Nueva Venta</a>
+  <a class="acceso" href="{% url 'ventas:historial' %}?hoy=1">{% include "componentes/icono.html" with nombre="dinero" %} Historial de Ventas del Día</a>
+  <a class="acceso" href="{% url 'ventas:historial' %}?tipo=boleta">{% include "componentes/icono.html" with nombre="boleta" %} Boletas y Facturas</a>
+  <a class="acceso" href="{% url 'inventario:inicio' %}">{% include "componentes/icono.html" with nombre="inventario" %} Gestionar inventario</a>
+  <a class="acceso" href="{% url 'usuarios:gestion' %}">{% include "componentes/icono.html" with nombre="usuarios" %} Administrar usuarios</a>
+  <a class="acceso" href="{% url 'pantalla_admin:lista' %}">{% include "componentes/icono.html" with nombre="promociones" %} Promociones de la pantalla</a>
+  <a class="acceso" href="{% url 'reportes:inicio' %}">{% include "componentes/icono.html" with nombre="reportes" %} Ver reportes</a>
+  <a class="acceso" href="{% url 'auditoria:inicio' %}">{% include "componentes/icono.html" with nombre="auditoria" %} Auditoría</a>
 </div>
 {% endblock %}

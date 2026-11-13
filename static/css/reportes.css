@@ -226,3 +226,29 @@
     break-inside: avoid;
   }
 }
+
+/* ==========================================================
+   Reporte de inventario
+   ========================================================== */
+.reporte-critico {
+  color: var(--aviso, #B45309);
+  font-weight: 700;
+}
+
+.reporte-agotado {
+  color: var(--rojo, #B91C1C);
+  font-weight: 700;
+}
+
+.reporte-tabla tfoot td {
+  border-top: 2px solid var(--borde);
+  padding-top: 0.75rem;
+}
+
+/* Impresión: solo la tabla y los KPI */
+@media print {
+  body { padding-left: 0 !important; }
+  .sidebar, .topbar, .mensajes, .sin-imprimir { display: none !important; }
+  main { padding: 0 !important; }
+  .tarjeta { box-shadow: none !important; border: 1px solid #ddd !important; }
+}

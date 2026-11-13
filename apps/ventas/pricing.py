@@ -53,13 +53,36 @@ def normalizar_porcentaje(valor) -> Decimal:
     return pct
 
 
+def normalizar_monto_descuento(valor) -> Decimal:
+    """Convierte la entrada a Decimal y valida que sea un monto >= 0."""
+    if valor is None or valor == "":
+        return Decimal("0")
+    if isinstance(valor, bool):
+        raise DescuentoInvalido("Descuento inválido")
+    try:
+        monto = Decimal(str(valor).strip().replace(",", "."))
+    except (InvalidOperation, ValueError):
+        raise DescuentoInvalido("Descuento inválido") from None
+    if not monto.is_finite() or monto < 0:
+        raise DescuentoInvalido("Descuento inválido")
+    return redondear(monto)
+
+
 def calcular_totales(
     subtotales_de_linea: Iterable[Decimal],
     descuento_pct=0,
     *,
+    descuento_monto=None,
     tasa_iva=None,
     precios_incluyen_iva=None,
 ) -> Totales:
+    """Calcula los totales del carrito.
+
+    El descuento (por porcentaje o por monto fijo) se aplica sobre el total
+    bruto de las líneas (subtotal) y **nunca puede superarlo** — así el total
+    final jamás queda negativo. Neto e IVA se recalculan sobre ese total con
+    descuento usando ``Decimal`` y redondeo a pesos enteros.
+    """
     tasa = reglas.TASA_IVA if tasa_iva is None else Decimal(tasa_iva)
     incluye = (
         reglas.PRECIOS_INCLUYEN_IVA
@@ -67,9 +90,23 @@ def calcular_totales(
         else precios_incluyen_iva
     )
     pct = normalizar_porcentaje(descuento_pct)
+    monto = (
+        normalizar_monto_descuento(descuento_monto)
+        if descuento_monto is not None
+        else None
+    )
+    if pct > 0 and monto not in (None, Decimal("0")):
+        raise DescuentoInvalido("Usa solo un tipo de descuento: % o monto fijo")
 
     subtotal = sum((Decimal(s) for s in subtotales_de_linea), Decimal("0"))
-    descuento = redondear(subtotal * pct / CIEN)
+
+    if monto is not None:
+        descuento = monto
+    else:
+        descuento = redondear(subtotal * pct / CIEN)
+    # Protección doble: el descuento no supera el subtotal (total >= 0).
+    if descuento > subtotal:
+        raise DescuentoInvalido("El descuento no puede superar el total de la venta")
     base = subtotal - descuento
 
     if tasa is None or incluye is None:

@@ -43,5 +43,13 @@ urlpatterns = [
         views.proveedor_toggle,
         name="proveedor_toggle",
     ),
+    path("precios/", views.ajustes_precios, name="precios"),
+    path("precios/individual/", views.precios_individual, name="precios_individual"),
+    path("precios/margen/", views.precios_margen, name="precios_margen"),
+    path(
+        "precios/personalizado/",
+        views.precios_personalizado,
+        name="precios_personalizado",
+    ),
     path("api/", include("apps.inventario.urls_api")),
 ]

@@ -41,7 +41,10 @@ def test_vendedor_no_puede_saltarse_la_restriccion_con_filtros(cliente_vendedor,
     r = cliente_vendedor.get(reverse("ventas:historial"),
                              {"vendedor": otro_vendedor.pk, "desde": "2000-01-01", "estado": "anulada"})
     assert ids(r) == {mia.pk}
-    assert "Todos" not in r.content.decode().split("<table")[0]   # sin formulario de filtros
+    # Sin formulario de filtros elevados (vendedor ni fechas).
+    fragmento = r.content.decode().split("<table")[0]
+    assert 'name="vendedor"' not in fragmento
+    assert 'name="desde"' not in fragmento
 
 
 def test_detalle_del_vendedor_solo_propias_del_dia(cliente_vendedor, vendedor, otro_vendedor, crear_producto, venta_factory):

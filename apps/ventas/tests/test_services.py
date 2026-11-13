@@ -199,7 +199,11 @@ def test_cp04_fallo_a_mitad_de_venta_revierte_todo(reglas_iva, monkeypatch, vend
 def test_cp04_no_notifica_si_la_venta_falla(reglas_iva, monkeypatch, vendedor, crear_producto,
                                             django_capture_on_commit_callbacks):
     avisos = []
-    monkeypatch.setattr(integraciones, "notificar_venta_finalizada", avisos.append)
+    monkeypatch.setattr(
+        integraciones,
+        "notificar_venta_finalizada",
+        lambda total, vuelto=None, pagos=None: avisos.append(total),
+    )
     monkeypatch.setattr(services, "_descontar_stock", lambda _: (_ for _ in ()).throw(RuntimeError()))
     p = crear_producto(stock=5)
     with django_capture_on_commit_callbacks(execute=True) as cbs:
@@ -211,14 +215,22 @@ def test_cp04_no_notifica_si_la_venta_falla(reglas_iva, monkeypatch, vendedor, c
 def test_notifica_con_el_total_solo_tras_el_commit(reglas_iva, monkeypatch, vendedor, crear_producto,
                                                    django_capture_on_commit_callbacks):
     avisos = []
-    monkeypatch.setattr(integraciones, "notificar_venta_finalizada", avisos.append)
+    monkeypatch.setattr(
+        integraciones,
+        "notificar_venta_finalizada",
+        lambda total, vuelto=None, pagos=None: avisos.append(
+            {"total": total, "vuelto": vuelto, "pagos": pagos}
+        ),
+    )
     p = crear_producto(precio=10000, stock=5)
     with django_capture_on_commit_callbacks(execute=False) as cbs:
         services.crear_venta(vendedor, [item(p, 2)], [efectivo(20000)])
         assert avisos == []          # todavía no hubo commit
     for cb in cbs:
         cb()
-    assert avisos == [D("20000")]
+    assert [a["total"] for a in avisos] == [D("20000")]
+    assert avisos[0]["vuelto"] == 0  # efectivo exacto: sin vuelto
+    assert avisos[0]["pagos"][0]["medio"] == "efectivo"
 
 
 @postgres

@@ -1,5 +1,5 @@
 /* ==========================================================
-   Pantalla del cliente — 16:9, legible a 50 cm
+   Pantalla del cliente — dual 60/40, legible a distancia
    ========================================================== */
 .pantalla-body {
   margin: 0;
@@ -71,73 +71,198 @@
   text-align: center;
 }
 
-/* ---------- Venta en curso ---------- */
+/* ==========================================================
+   VENTA ACTIVA: 60% ticket (izquierda) · 40% total (derecha)
+   ========================================================== */
 .pantalla-venta {
-  justify-content: flex-start;
-  padding-top: clamp(1.5rem, 5vh, 3.5rem);
+  padding: clamp(1rem, 2.5vh, 2rem) clamp(1.5rem, 3vw, 3rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.8rem, 2vh, 1.6rem);
 }
 
-.pantalla-titulo {
-  margin: 0 0 clamp(1rem, 3vh, 2rem);
-  color: #fff;
-  font-size: clamp(2.2rem, 4.5vw, 4rem);
+.pv-cabecera {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.8rem, 2vw, 1.6rem);
+  border-bottom: 3px solid rgba(255, 255, 255, 0.28);
+  padding-bottom: clamp(0.6rem, 1.5vh, 1.1rem);
+}
+
+.pv-logo {
+  width: clamp(3.5rem, 7vw, 6.5rem);
+  height: auto;
+  background: #fff;
+  border-radius: 14px;
+  padding: 0.45rem;
+}
+
+.pv-titulo {
+  margin: 0;
+  font-size: clamp(1.6rem, 3vw, 2.8rem);
   font-weight: 700;
-  text-align: center;
+  letter-spacing: 0.01em;
 }
 
-.pantalla-lista {
-  width: min(88vw, 1400px);
+.pv-estado-texto {
+  margin: 0.15rem 0 0;
+  font-size: clamp(1rem, 1.8vw, 1.6rem);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.pv-cuerpo {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 60% 40%;
+  gap: clamp(1rem, 2vw, 2.5rem);
+}
+
+/* --- Izquierda: lista de libros escaneados --- */
+.pv-izquierda {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pv-lista {
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-y: auto;
 }
 
 .pantalla-item {
   display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: clamp(1rem, 3vw, 3rem);
+  grid-template-columns: minmax(0, 1fr) 3.2rem 8rem 7rem 9rem;
+  gap: clamp(0.6rem, 1.2vw, 1.4rem);
   align-items: center;
-  padding: clamp(0.6rem, 1.5vh, 1.1rem) 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-  font-size: clamp(1.5rem, 2.9vw, 2.6rem);
+  padding: clamp(0.45rem, 1.1vh, 0.85rem) 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: clamp(1.05rem, 1.9vw, 1.8rem);
 }
 
 .pantalla-item-nombre {
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.pantalla-item-cantidad {
+.pantalla-item-cantidad,
+.pantalla-item-precio,
+.pantalla-item-descuento {
   color: rgba(255, 255, 255, 0.78);
   font-weight: 500;
+  text-align: right;
   white-space: nowrap;
 }
 
 .pantalla-item-subtotal {
   font-weight: 700;
+  text-align: right;
   white-space: nowrap;
 }
 
-.pantalla-total {
-  width: min(88vw, 1400px);
-  margin: clamp(1rem, 3vh, 2rem) 0 0;
-  padding-top: clamp(0.8rem, 2vh, 1.4rem);
-  border-top: 3px solid rgba(255, 255, 255, 0.35);
+.pantalla-item-vacio {
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 500;
+}
+
+/* --- Derecha: total gigante + desglose + promos --- */
+.pv-derecha {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  font-size: clamp(1.8rem, 3.4vw, 3.2rem);
+  flex-direction: column;
+  gap: clamp(0.5rem, 1.4vh, 1.1rem);
+  padding: clamp(1rem, 2.2vh, 2rem) clamp(1.2rem, 2vw, 2.2rem);
+  border-radius: clamp(14px, 1.6vw, 24px);
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25);
+  min-height: 0;
+}
+
+.pv-total-et {
+  margin: 0;
+  font-size: clamp(1rem, 1.7vw, 1.5rem);
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.82);
 }
 
-.pantalla-total strong {
+.pv-total {
+  margin: 0;
+  font-size: clamp(3.2rem, 7.5vw, 7rem);
+  font-weight: 800;
+  line-height: 1.05;
   color: #fff;
-  font-size: clamp(2.6rem, 5.5vw, 5rem);
-  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Gracias ---------- */
+.pv-desglose {
+  margin: 0;
+  padding-top: clamp(0.5rem, 1.2vh, 0.9rem);
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.3rem 1rem;
+  font-size: clamp(0.95rem, 1.6vw, 1.4rem);
+}
+
+.pv-desglose dt { color: rgba(255, 255, 255, 0.78); }
+.pv-desglose dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+
+.pv-promo {
+  margin-top: auto;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+  max-height: 34vh;
+  display: grid;
+  place-items: center;
+}
+
+.pv-promo img {
+  width: 100%;
+  max-height: 34vh;
+  object-fit: contain;
+}
+
+/* ==========================================================
+   VENTA PAUSADA
+   ========================================================== */
+.pantalla-pausada {
+  background: rgba(8, 43, 88, 0.35);
+}
+
+.pausada-icono {
+  margin: 0;
+  font-size: clamp(4rem, 9vw, 8rem);
+  line-height: 1;
+}
+
+.pausada-titulo {
+  margin: clamp(0.6rem, 2vh, 1.2rem) 0 0;
+  font-size: clamp(2.2rem, 5vw, 4.5rem);
+  font-weight: 700;
+  text-align: center;
+}
+
+.pausada-detalle {
+  margin: clamp(0.5rem, 1.5vh, 1rem) 0 0;
+  font-size: clamp(1.2rem, 2.4vw, 2rem);
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.pausada-aviso {
+  margin: clamp(0.8rem, 2vh, 1.5rem) 0 0;
+  font-size: clamp(1rem, 1.8vw, 1.5rem);
+  color: rgba(255, 255, 255, 0.7);
+  text-align: center;
+}
+
+/* ---------- Gracias: resumen del pago y vuelto ---------- */
 .pantalla-gracias {
   background: var(--azul-oscuro);
 }
@@ -154,6 +279,32 @@
   color: rgba(255, 255, 255, 0.86);
   font-size: clamp(2rem, 4vw, 4rem);
   font-weight: 600;
+}
+
+.pv-pagos {
+  margin: clamp(1rem, 3vh, 2rem) 0 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.4rem 2rem;
+  font-size: clamp(1rem, 2vw, 1.7rem);
+  padding: clamp(0.8rem, 2vh, 1.4rem) clamp(1.2rem, 3vw, 2.5rem);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.pv-pagos dt { color: rgba(255, 255, 255, 0.78); }
+.pv-pagos dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.pv-pagos .pv-pagos-entregado { color: rgba(255, 255, 255, 0.55); font-size: 0.85em; }
+
+.pv-vuelto {
+  margin: clamp(0.8rem, 2vh, 1.4rem) 0 0;
+  padding: clamp(0.6rem, 1.5vh, 1.1rem) clamp(1.5rem, 3vw, 3rem);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--azul-oscuro);
+  font-size: clamp(1.5rem, 3vw, 2.8rem);
+  font-weight: 800;
 }
 
 /* ---------- Reconectando ---------- */
@@ -189,12 +340,9 @@
   to { opacity: 1; transform: scale(1.1); }
 }
 
-@media (max-width: 700px) {
-  .pantalla-item {
-    grid-template-columns: 1fr auto;
-  }
-
-  .pantalla-item-cantidad {
-    display: none;
-  }
+@media (max-width: 900px) {
+  .pv-cuerpo { grid-template-columns: 1fr; }
+  .pantalla-item { grid-template-columns: 1fr auto 4rem; }
+  .pantalla-item-precio,
+  .pantalla-item-descuento { display: none; }
 }

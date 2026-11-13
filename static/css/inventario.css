@@ -35,3 +35,90 @@
   flex-wrap: wrap;
 }
 
+
+/* ==========================================================
+   Ajustes de precios (pestañas)
+   ========================================================== */
+.pestanas {
+  display: flex; gap: 0.25rem; flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+  border-bottom: 2px solid var(--borde);
+}
+
+.pestana {
+  padding: 0.65rem 1.1rem; margin-bottom: -2px;
+  border: 2px solid transparent; border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  color: var(--texto-suave); text-decoration: none;
+  font-size: 0.92rem; font-weight: 600;
+}
+
+.pestana:hover { color: var(--azul); }
+
+.pestana.activa {
+  background: var(--superficie); border-color: var(--borde);
+  color: var(--azul);
+}
+
+.ajustes-buscar {
+  display: flex; align-items: center; gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.ajustes-buscar input[type="text"] { flex: 1; }
+
+.ajustes-input {
+  width: 110px; padding: 0.35rem 0.5rem;
+  border: 1px solid var(--borde); border-radius: 8px;
+  text-align: right;
+}
+
+.ajustes-input:focus { outline: none; border-color: var(--azul); }
+
+.col-num { text-align: right; }
+
+.ajustes-panel { max-width: 720px; }
+
+.ajustes-campo { margin-bottom: 1.1rem; }
+
+.ajustes-campo select,
+.ajustes-campo input[type="number"] {
+  display: block; margin-top: 0.35rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--borde); border-radius: 8px;
+  min-width: 260px;
+}
+
+.ajustes-subalcance { margin-top: 0.5rem; }
+.ajustes-subalcance.oculto { display: none; }
+
+.ajustes-fila {
+  display: flex; gap: 1rem; flex-wrap: wrap;
+}
+
+.ajustes-fila .ajustes-campo select,
+.ajustes-fila .ajustes-campo input[type="number"] { min-width: 160px; }
+
+.ajustes-campo fieldset {
+  border: 1px solid var(--borde); border-radius: 10px;
+  padding: 0.75rem 1rem;
+}
+
+.ajustes-campo fieldset label { display: block; margin: 0.4rem 0; }
+
+.ajustes-seguridad { color: var(--texto); font-size: 0.9rem; }
+
+.ajustes-acciones {
+  display: flex; gap: 0.75rem; flex-wrap: wrap;
+  margin-top: 1.25rem;
+}
+
+.ajustes-vista-previa { margin-top: 1.5rem; }
+
+.ajustes-vista-previa h3 { margin-bottom: 0.5rem; }
+
+.ajustes-detalle { margin-top: 0.35rem; font-size: 0.82rem; }
+.ajustes-detalle summary { cursor: pointer; color: var(--azul); font-weight: 600; }
+.ajustes-detalle ul { margin: 0.5rem 0 0 1rem; }
+
+.badge-info { background: var(--azul-suave); color: var(--azul); }

@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% load static ventas_extras %}
+
+{% block titulo %}Reporte de Inventario · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Reporte de Inventario{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'css/usuarios.css' %}?v=20261113">
+  <link rel="stylesheet" href="{% static 'css/reportes.css' %}?v=20261113">
+{% endblock %}
+
+{% block contenido %}
+<div class="encabezado encabezado-reporte">
+  <div>
+    <h2>Reporte de inventario</h2>
+    <p class="texto-suave">Valorización del stock activo por costo y precio de venta.</p>
+  </div>
+  <div class="reporte-acciones sin-imprimir">
+    <a class="btn btn-secundario btn-chico" href="{% url 'reportes:inventario_csv' %}?{{ consulta }}">
+      {% include "componentes/icono.html" with nombre="reportes" %} Exportar CSV
+    </a>
+    <button type="button" class="btn btn-primario btn-chico" onclick="window.print()">
+      {% include "componentes/icono.html" with nombre="boleta" %} Imprimir
+    </button>
+  </div>
+</div>
+
+<!-- KPIs del inventario activo -->
+<div class="kpi-grid">
+  <article class="kpi">
+    <div class="kpi-icono">{% include "componentes/icono.html" with nombre="inventario" %}</div>
+    <div>
+      <p class="kpi-etiqueta">SKUs activos</p>
+      <p class="kpi-valor">{{ reporte.skus_activos }}</p>
+      <p class="kpi-detalle">{{ reporte.unidades }} unidades en stock</p>
+    </div>
+  </article>
+  <article class="kpi">
+    <div class="kpi-icono">{% include "componentes/icono.html" with nombre="dinero" %}</div>
+    <div>
+      <p class="kpi-etiqueta">Valorización a costo</p>
+      <p class="kpi-valor">{{ reporte.valor_costo|clp }} <small>CLP</small></p>
+      <p class="kpi-detalle">Σ stock × precio de costo</p>
+    </div>
+  </article>
+  <article class="kpi">
+    <div class="kpi-icono">{% include "componentes/icono.html" with nombre="boleta" %}</div>
+    <div>
+      <p class="kpi-etiqueta">Valorización a venta</p>
+      <p class="kpi-valor">{{ reporte.valor_venta|clp }} <small>CLP</small></p>
+      <p class="kpi-detalle">Σ stock × precio de venta</p>
+    </div>
+  </article>
+  <article class="kpi">
+    <div class="kpi-icono {% if reporte.stock_critico or reporte.agotados %}rojo{% endif %}">
+      {% include "componentes/icono.html" with nombre="alerta" %}
+    </div>
+    <div>
+      <p class="kpi-etiqueta">Stock crítico / agotado</p>
+      <p class="kpi-valor">{{ reporte.stock_critico }} <small>/ {{ reporte.agotados }}</small></p>
+      <p class="kpi-detalle">Crítico (≤ mínimo) / agotado (0)</p>
+    </div>
+  </article>
+</div>
+
+<!-- Filtros -->
+<div class="tarjeta reporte-filtros sin-imprimir">
+  <form method="get" class="barra-filtros" autocomplete="off">
+    <div class="campo">
+      <label for="filtro-categoria" class="campo-etiqueta">Categoría</label>
+      <select id="filtro-categoria" name="categoria">
+        <option value="">Todas las categorías</option>
+        {% for c in reporte.categorias %}
+          <option value="{{ c.pk }}" {% if categoria_id == c.pk|stringformat:"s" %}selected{% endif %}>
+            {{ c }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="campo">
+      <label for="filtro-estado" class="campo-etiqueta">Estado de stock</label>
+      <select id="filtro-estado" name="estado">
+        {% for valor, texto in estados_inventario %}
+          <option value="{{ valor }}" {% if estado == valor %}selected{% endif %}>{{ texto }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="barra-filtros-acciones">
+      <button type="submit" class="btn btn-primario btn-chico">Aplicar filtros</button>
+      <a href="{% url 'reportes:inventario' %}" class="btn btn-secundario btn-chico">Limpiar</a>
+    </div>
+  </form>
+</div>
+
+<!-- Tabla de productos -->
+<div class="tarjeta">
+  <table class="pos-tabla reporte-tabla">
+    <thead>
+      <tr>
+        <th>SKU</th><th>Producto</th><th>Categoría</th><th>Marca</th>
+        <th class="pos-num">Stock</th><th class="pos-num">Mín.</th>
+        <th class="pos-num">Costo</th><th class="pos-num">Venta</th>
+        <th class="pos-num">Valor costo</th><th class="pos-num">Valor venta</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in reporte.filas %}
+        <tr>
+          <td>{{ f.sku }}</td>
+          <td>{{ f.nombre }}</td>
+          <td>{{ f.categoria }}</td>
+          <td>{{ f.marca|default:"—" }}</td>
+          <td class="pos-num {% if f.stock_actual == 0 %}reporte-agotado{% elif f.stock_actual <= f.stock_minimo %}reporte-critico{% endif %}">{{ f.stock_actual }}</td>
+          <td class="pos-num">{{ f.stock_minimo }}</td>
+          <td class="pos-num">{{ f.precio_costo|clp }}</td>
+          <td class="pos-num">{{ f.precio_venta|clp }}</td>
+          <td class="pos-num">{{ f.valor_costo|clp }}</td>
+          <td class="pos-num">{{ f.valor_venta|clp }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="10">No hay productos para los filtros seleccionados.</td></tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="4"><strong>TOTAL</strong></td>
+        <td class="pos-num"><strong>{{ reporte.unidades }}</strong></td>
+        <td></td><td></td><td></td>
+        <td class="pos-num"><strong>{{ reporte.valor_costo|clp }}</strong></td>
+        <td class="pos-num"><strong>{{ reporte.valor_venta|clp }}</strong></td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+{% endblock %}

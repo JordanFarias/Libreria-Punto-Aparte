@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 logger = logging.getLogger(__name__)
 
 
-def notificar_venta_finalizada(total):
+def notificar_venta_finalizada(total, vuelto=None, pagos=None):
     """Avisa a la pantalla del cliente que la venta terminó.
 
     Se importa dentro de la función para evitar importaciones circulares con
@@ -18,7 +18,7 @@ def notificar_venta_finalizada(total):
     try:
         from apps.pantalla.servicios import notificar_venta_finalizada as notificar
 
-        notificar(total)
+        notificar(total, vuelto=vuelto, pagos=pagos)
     except Exception:  # noqa: BLE001 - la pantalla no puede romper la venta
         logger.exception("No se pudo notificar la venta a la pantalla (%s)", total)
 

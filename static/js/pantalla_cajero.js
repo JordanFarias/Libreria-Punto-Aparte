@@ -53,16 +53,31 @@
   }
 
   document.addEventListener("pos:carrito-actualizado", function (evento) {
-    var lineas = (evento.detail && evento.detail.lineas) || [];
+    var detalle = evento.detail || {};
+    var lineas = detalle.lineas || [];
     if (!lineas.length) {
       enviar({ tipo: "cancelar" });
       return;
     }
-    enviar({
+    var mensaje = {
       tipo: "carrito",
       items: lineas.map(function (linea) {
         return { producto_id: linea.producto_id, cantidad: linea.cantidad };
       }),
+      descuento_pct: detalle.descuento_pct || "0",
+    };
+    if (detalle.descuento_monto && Number(detalle.descuento_monto) > 0) {
+      mensaje.descuento_monto = detalle.descuento_monto;
+    }
+    enviar(mensaje);
+  });
+
+  document.addEventListener("pos:venta-pausada", function (evento) {
+    var detalle = evento.detail || {};
+    enviar({
+      tipo: "pausada",
+      n_items: detalle.n_items || 0,
+      hora: detalle.hora || "",
     });
   });
 

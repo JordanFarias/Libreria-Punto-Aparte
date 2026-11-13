@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
@@ -127,3 +128,45 @@ class Producto(models.Model):
     @property
     def stock_bajo(self):
         return self.stock_actual <= self.stock_minimo
+
+
+class HistorialCambioPrecio(models.Model):
+    """Bitácora de los ajustes de precios (individuales y masivos)."""
+
+    class Tipo(models.TextChoices):
+        INDIVIDUAL = "individual", "Edición individual"
+        MARGEN = "margen", "Fijar margen"
+        PERSONALIZADO = "personalizado", "Cambio personalizado"
+
+    creado = models.DateTimeField(auto_now_add=True)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="ajustes_precio",
+    )
+    tipo = models.CharField(max_length=15, choices=Tipo.choices)
+    # "todos" o "categoria" (la categoría exacta queda en el FK).
+    alcance = models.CharField(max_length=15, default="todos")
+    categoria = models.ForeignKey(
+        Categoria,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="ajustes_precio",
+    )
+    # Regla legible, ej: "Margen 25% sobre venta" o "Venta -10% en categoría X".
+    regla = models.CharField(max_length=200)
+    productos_afectados = models.PositiveIntegerField(default=0)
+    # Muestra de los cambios aplicados: [{sku, nombre, anterior, nuevo}].
+    detalle = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["-creado", "-pk"]
+        verbose_name = "historial de cambio de precio"
+        verbose_name_plural = "historial de cambios de precio"
+
+    def __str__(self):
+        return (
+            f"{self.get_tipo_display()} · {self.regla} · "
+            f"{self.productos_afectados} productos"
+        )

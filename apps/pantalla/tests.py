@@ -30,6 +30,11 @@ def vendedor(db):
 
 
 @pytest.fixture
+def admin(db):
+    return get_user_model().objects.create_superuser("admin_pantalla", password="x")
+
+
+@pytest.fixture
 def producto(db):
     categoria = Categoria.objects.create(nombre="Cuadernos")
     return Producto.objects.create(
@@ -124,13 +129,17 @@ def test_carrito_publico_solo_datos_de_la_pantalla(vendedor, producto):
 
         mensaje = await cliente.receive_json_from(timeout=1)
         assert mensaje["tipo"] == "carrito"
+        assert mensaje["estado"] == "activa"
         assert mensaje["total"] == 20000
+        assert (mensaje["subtotal"], mensaje["descuento"]) == (20000, 0)
+        assert (mensaje["neto"], mensaje["iva"]) == (16807, 3193)
         assert mensaje["items"] == [
             {
                 "nombre": "Cuaderno universitario",
                 "foto_url": None,
                 "cantidad": 2,
                 "precio": 10000,
+                "descuento": 0,
                 "subtotal": 20000,
             }
         ]
@@ -139,6 +148,7 @@ def test_carrito_publico_solo_datos_de_la_pantalla(vendedor, producto):
             "foto_url",
             "cantidad",
             "precio",
+            "descuento",
             "subtotal",
         }
         texto = str(mensaje)
@@ -217,6 +227,69 @@ def test_venta_finalizada_envia_gracias(vendedor):
             "total": 12500,
         }
         await cliente.disconnect()
+
+    asyncio.run(caso())
+
+
+@pytest.mark.django_db(transaction=True)
+def test_pausada_notifica_a_la_pantalla(vendedor, producto):
+    async def caso():
+        cliente = _conectar_cliente()
+        assert (await cliente.connect())[0]
+        await cliente.receive_json_from(timeout=1)
+        cajero = _conectar_cajero(vendedor)
+        assert (await cajero.connect())[0]
+
+        await cajero.send_json_to({"tipo": "pausada", "n_items": 3, "hora": "12:30"})
+        mensaje = await cliente.receive_json_from(timeout=1)
+        assert mensaje == {"tipo": "pausada", "n_items": 3, "hora": "12:30"}
+
+        await cajero.disconnect()
+        await cliente.disconnect()
+
+    asyncio.run(caso())
+
+
+@pytest.mark.django_db(transaction=True)
+def test_carrito_con_descuento_en_la_pantalla(admin, producto):
+    async def caso():
+        cliente = _conectar_cliente()
+        assert (await cliente.connect())[0]
+        await cliente.receive_json_from(timeout=1)
+        cajero = _conectar_cajero(admin)
+        assert (await cajero.connect())[0]
+
+        await cajero.send_json_to({
+            "tipo": "carrito",
+            "items": [{"producto_id": producto.pk, "cantidad": 2}],
+            "descuento_pct": "10",
+        })
+        mensaje = await cliente.receive_json_from(timeout=1)
+        assert mensaje["descuento"] == 2000
+        assert mensaje["total"] == 18000
+        # El descuento se reparte por línea: 2 × 1000 = 2000 sobre 20000.
+        assert mensaje["items"][0]["descuento"] == 2000
+
+        await cajero.disconnect()
+        await cliente.disconnect()
+
+    asyncio.run(caso())
+
+
+@pytest.mark.django_db(transaction=True)
+def test_carrito_con_descuento_vendedor_rechazado(vendedor, producto):
+    async def caso():
+        cajero = _conectar_cajero(vendedor)
+        assert (await cajero.connect())[0]
+        await cajero.send_json_to({
+            "tipo": "carrito",
+            "items": [{"producto_id": producto.pk, "cantidad": 1}],
+            "descuento_pct": "10",
+        })
+        error = await cajero.receive_json_from(timeout=1)
+        assert error["tipo"] == "error" and "administrador" in error["mensaje"]
+
+        await cajero.disconnect()
 
     asyncio.run(caso())
 
@@ -352,16 +425,19 @@ def test_integracion_de_venta_llama_a_la_pantalla(monkeypatch):
     llamadas = []
     monkeypatch.setattr(
         "apps.pantalla.servicios.notificar_venta_finalizada",
-        lambda total: llamadas.append(total),
+        lambda total, vuelto=None, pagos=None: llamadas.append(
+            {"total": total, "vuelto": vuelto, "pagos": pagos}
+        ),
     )
 
-    integraciones.notificar_venta_finalizada(12500)
+    pagos = [{"medio": "efectivo", "monto": 20000, "monto_entregado": 25000}]
+    integraciones.notificar_venta_finalizada(20000, vuelto=5000, pagos=pagos)
 
-    assert llamadas == [12500]
+    assert llamadas == [{"total": 20000, "vuelto": 5000, "pagos": pagos}]
 
 
 def test_integracion_de_venta_no_propaga_errores(monkeypatch):
-    def fallar(total):
+    def fallar(total, vuelto=None, pagos=None):
         raise RuntimeError("pantalla caida")
 
     monkeypatch.setattr(
