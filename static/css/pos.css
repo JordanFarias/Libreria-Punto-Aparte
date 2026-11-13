@@ -581,7 +581,16 @@ body.pos-page main {
 }
 
 .pos-medio-tab-icono {
-  font-size: 1.4rem;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pos-medio-tab-icono .icono {
+  width: 24px;
+  height: 24px;
 }
 
 .pos-medio-tab-texto {

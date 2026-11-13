@@ -1,5 +1,5 @@
 {% load static %}
-{% with ns=request.resolver_match.namespace vn=request.resolver_match.view_name %}
+{% with ns=request.resolver_match.namespace vn=request.resolver_match.view_name url_name=request.resolver_match.url_name %}
 <aside class="sidebar">
   <nav class="sidebar-rail" aria-label="Secciones">
     <a class="sidebar-logo" href="{% url 'usuarios:inicio' %}" aria-label="Punto Aparte, ir al inicio">
@@ -59,8 +59,6 @@
     {% if vn == 'usuarios:inicio' %}
       <p class="sidebar-subpanel-titulo">Inicio</p>
       <a href="{% url 'usuarios:inicio' %}" class="activo">Resumen / Dashboard</a>
-      <a href="{% url 'ventas:historial' %}?hoy=1">Historial de Ventas</a>
-      <a href="{% url 'ventas:historial' %}?tipo=boleta">Boletas y Facturas</a>
 
     {# ---------- Punto de Venta ---------- #}
     {% elif ns == 'ventas' %}
@@ -100,10 +98,11 @@
     {% elif ns == 'usuarios' and vn != 'usuarios:inicio' and vn != 'usuarios:mi_cuenta_password' or ns == 'pantalla' or ns == 'pantalla_admin' %}
       <p class="sidebar-subpanel-titulo">Usuarios</p>
       <a href="{% url 'usuarios:gestion' %}"
-         class="{% if vn == 'usuarios:gestion' or ns == 'pantalla' or ns == 'pantalla_admin' %}activo{% endif %}">Gestión de Cuentas</a>
+         class="{% if vn == 'usuarios:gestion' %}activo{% endif %}">Gestión de Cuentas</a>
       <a href="{% url 'usuarios:gestion_crear' %}"
          class="{% if vn == 'usuarios:gestion_crear' %}activo{% endif %}">Crear Usuario</a>
-      <a href="{% url 'pantalla_admin:lista' %}">Promociones de Pantalla</a>
+      <a href="{% url 'pantalla_admin:lista' %}"
+         class="{% if url_name == 'pantalla_admin:lista' or url_name == 'pantalla_admin:crear' or url_name == 'pantalla_admin:editar' %}activo{% endif %}">Promociones de Pantalla</a>
 
     {# ---------- Auditoría (admin) ---------- #}
     {% elif ns == 'auditoria' %}

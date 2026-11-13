@@ -83,8 +83,8 @@
       </div>
 
       <div class="campo campo-check col-completa">
-        <label class="inventario-check" for="{{ form.activo.id_for_label }}">
-          {{ form.activo }} {{ form.activo.label }}
+        <label class="campo-casilla" for="{{ form.activo.id_for_label }}">
+          {{ form.activo }} <span>{{ form.activo.label }}</span>
         </label>
         {% if form.activo.errors %}<p class="error">{{ form.activo.errors.0 }}</p>{% endif %}
       </div>

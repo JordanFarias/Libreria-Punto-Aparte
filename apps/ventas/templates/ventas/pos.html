@@ -35,17 +35,13 @@
         {% endfor %}
       </div>
       <div class="pos-barra-acciones">
-        <a href="{% url 'pantalla:cliente' %}" target="_blank" rel="noopener" class="pos-btn-sec"
-           title="Abrir la pantalla del cliente en una ventana nueva para el segundo monitor">
-          📺 Abrir Pantalla Cliente
-        </a>
         <button type="button" id="pos-btn-espera" class="pos-btn-espera" hidden
                 title="Recuperar una venta en espera">
           Ventas en espera <span id="pos-espera-n" class="pos-chip-espera">0</span>
         </button>
         <button type="button" id="pos-btn-pausar" class="pos-btn-sec" disabled
                 title="Pausar la venta actual para atender a otro cliente">
-          ⏸ Pausar venta
+          Pausar venta
         </button>
         <button type="button" id="pos-btn-historial" class="pos-btn-sec">
           Historial del día
@@ -132,21 +128,21 @@
       <label class="pos-medio-tab" id="pos-tab-efectivo">
         <input type="radio" name="pos-medio-principal" value="efectivo" checked>
         <span class="pos-medio-tab-cuerpo">
-          <span class="pos-medio-tab-icono">💵</span>
+          <span class="pos-medio-tab-icono">{% include "componentes/icono.html" with nombre="efectivo" %}</span>
           <span class="pos-medio-tab-texto">Efectivo</span>
         </span>
       </label>
       <label class="pos-medio-tab" id="pos-tab-tarjeta">
         <input type="radio" name="pos-medio-principal" value="tarjeta">
         <span class="pos-medio-tab-cuerpo">
-          <span class="pos-medio-tab-icono">💳</span>
+          <span class="pos-medio-tab-icono">{% include "componentes/icono.html" with nombre="tarjeta" %}</span>
           <span class="pos-medio-tab-texto">Tarjeta Débito/Crédito</span>
         </span>
       </label>
       <label class="pos-medio-tab" id="pos-tab-transferencia">
         <input type="radio" name="pos-medio-principal" value="transferencia">
         <span class="pos-medio-tab-cuerpo">
-          <span class="pos-medio-tab-icono">📱</span>
+          <span class="pos-medio-tab-icono">{% include "componentes/icono.html" with nombre="transferencia" %}</span>
           <span class="pos-medio-tab-texto">Transferencia</span>
         </span>
       </label>
@@ -258,7 +254,7 @@
     <h2 id="pos-ticket-titulo" class="pos-solo-lector">Documento emitido</h2>
     <div id="pos-ticket" class="ticket"></div>
     <div class="pos-modal-acciones pos-acciones-ticket">
-      <button type="button" id="pos-ticket-imprimir" class="pos-btn-sec">🖨 Imprimir Boleta/Factura</button>
+      <button type="button" id="pos-ticket-imprimir" class="pos-btn-sec">Imprimir Boleta/Factura</button>
       <button type="button" id="pos-ticket-nueva" class="pos-btn-cobrar">Cerrar / Nueva Venta (No imprimir)</button>
     </div>
   </dialog>

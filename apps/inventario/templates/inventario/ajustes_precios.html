@@ -88,7 +88,7 @@
   {% csrf_token %}
   <div class="tarjeta ajustes-buscar" style="display: flex; gap: 0.75rem; align-items: center;">
     <div style="position: relative; flex: 1;">
-      <span style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #64748B; pointer-events: none;">🔍</span>
+      <span style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #64748B; pointer-events: none;">{% include "componentes/icono.html" with nombre="buscar" %}</span>
       <input type="text" id="buscador-individual" placeholder="Buscar por nombre, SKU o categoría..."
              autocomplete="off" autocorrect="off" spellcheck="false"
              style="width: 100%; border-radius: 999px; padding-left: 2.5rem; min-height: 44px; border: 1px solid var(--borde); background: var(--campo);">
@@ -141,7 +141,7 @@
 {% elif tab == 'margen' %}
 <div class="tarjeta ajustes-panel">
   <div class="mensaje mensaje-warning" style="margin-bottom: 1rem;">
-    💡 <strong>Aviso:</strong> Los productos sin precio de costo (o con costo $0) se omiten automáticamente para evitar precios en $0.
+    <strong>Aviso:</strong> Los productos sin precio de costo (o con costo $0) se omiten automáticamente para evitar precios en $0.
   </div>
   <form method="post" action="{% url 'inventario:precios_margen' %}" autocomplete="off">
     {% csrf_token %}

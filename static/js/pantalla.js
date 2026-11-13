@@ -206,7 +206,7 @@
         tit.style.fontWeight = "700";
         tit.style.color = "#0B3B73";
         tit.style.fontSize = "1.1rem";
-        tit.textContent = "🌟 " + (promo.titulo || "");
+        tit.textContent = (promo.titulo || "");
         caja.appendChild(tit);
 
         if (promo.subtitulo) {
