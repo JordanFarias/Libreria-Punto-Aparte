@@ -20,7 +20,7 @@
 
 <!-- Barra de Filtros -->
 <div class="tarjeta" style="margin-bottom: 1.5rem;">
-  <form method="get" class="barra-filtros">
+  <form method="get" class="barra-filtros" autocomplete="off">
     <!-- Filtro por Tipo de Evento -->
     <div class="campo">
       <label for="filtro-tipo" class="campo-etiqueta">Tipo de evento</label>
@@ -38,7 +38,8 @@
     <!-- Filtro por Usuario -->
     <div class="campo">
       <label for="filtro-usuario" class="campo-etiqueta">Usuario</label>
-      <input id="filtro-usuario" type="text" name="usuario" value="{{ filtro_usuario }}" placeholder="Buscar por usuario...">
+      <input id="filtro-usuario" type="text" name="usuario" value="{{ filtro_usuario }}" placeholder="Buscar por usuario..."
+             autocomplete="off" autocorrect="off" spellcheck="false">
     </div>
 
     <!-- Rango de Fechas -->

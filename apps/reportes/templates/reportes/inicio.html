@@ -26,7 +26,7 @@
 </div>
 
 <div class="tarjeta reporte-filtros">
-  <form method="get" class="barra-filtros">
+  <form method="get" class="barra-filtros" autocomplete="off">
     <div class="campo">
       <label for="filtro-desde" class="campo-etiqueta">Desde</label>
       <input id="filtro-desde" type="date" name="desde" value="{{ reporte.desde|date:'Y-m-d' }}">
@@ -62,7 +62,7 @@
     <h3 class="reporte-titulo">Cierre de caja</h3>
     <p class="texto-suave">Registra en auditoria el resumen diario de ventas y medios de pago.</p>
   </div>
-  <form method="post" action="{% url 'reportes:cierre_caja' %}" class="reporte-cierre-form">
+  <form method="post" action="{% url 'reportes:cierre_caja' %}" class="reporte-cierre-form" autocomplete="off">
     {% csrf_token %}
     <label for="cierre-dia" class="campo-etiqueta">Dia a cerrar</label>
     <input id="cierre-dia" type="date" name="dia" value="{{ reporte.hasta|date:'Y-m-d' }}" required>

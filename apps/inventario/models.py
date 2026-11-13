@@ -113,7 +113,7 @@ class Producto(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(stock_actual__gte=0),
-                name="producto_stock_actual_gte_0",
+                name="producto_stock_gte_0",
             ),
             models.CheckConstraint(
                 condition=models.Q(precio_costo__gte=0) & models.Q(precio_venta__gte=0),

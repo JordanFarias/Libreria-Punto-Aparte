@@ -35,26 +35,3 @@
   flex-wrap: wrap;
 }
 
-.acceso-admin-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.acceso-admin-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.acceso-admin-header h4 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-}
-
-.acceso-admin-acciones {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}

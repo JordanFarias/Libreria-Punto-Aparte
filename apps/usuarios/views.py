@@ -4,9 +4,9 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView
-from django.db.models import F, Q
+from django.db.models import F, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.views import View
 from django.views.generic import CreateView, FormView, ListView, UpdateView
 
@@ -122,6 +122,35 @@ class UsuarioGestionListaVista(RolRequeridoMixin, ListView):
         if filtro_estado:
             params.append(f"estado={filtro_estado}")
 
+        # Datos de los modales de confirmación (toggle activo y eliminar),
+        # precalculados con ``reverse`` para que el template no dependa del
+        # filtro ``add`` (que no soporta concatenar cadenas con enteros).
+        for u in ctx["usuarios"]:
+            u.datos_modal_toggle = {
+                "modal_id": f"modal-toggle-{u.pk}",
+                "form_action": reverse("usuarios:gestion_toggle_activo", args=[u.pk]),
+                "titulo": "¿Confirmar desactivación?" if u.is_active else "¿Confirmar activación?",
+                "mensaje": (
+                    "Esta persona no podrá iniciar sesión mientras su cuenta esté desactivada."
+                    if u.is_active
+                    else "Esta persona volverá a tener acceso al sistema."
+                ),
+                "btn_texto": "Sí, desactivar" if u.is_active else "Sí, activar",
+                "btn_clase": "btn-peligro" if u.is_active else "btn-primario",
+            }
+            u.datos_modal_eliminar = {
+                "modal_id": f"modal-eliminar-{u.pk}",
+                "form_action": reverse("usuarios:gestion_eliminar", args=[u.pk]),
+                "titulo": "¿Eliminar esta cuenta?",
+                "mensaje": (
+                    f"La eliminación de la cuenta «{u.username}» es PERMANENTE y no se puede "
+                    "deshacer. Si la persona tiene ventas u otro historial asociado, el sistema "
+                    "bloqueará la eliminación; en ese caso desactívala."
+                ),
+                "btn_texto": "Sí, eliminar",
+                "btn_clase": "btn-peligro",
+            }
+
         ctx["query"] = query
         ctx["filtro_rol"] = filtro_rol
         ctx["filtro_estado"] = filtro_estado
@@ -225,6 +254,38 @@ class UsuarioToggleActivoVista(RolRequeridoMixin, View):
             tipo=f"usuario_{estado_txt}",
             usuario=request.user,
             detalle={"usuario_afectado": usuario.username, "activo": usuario.is_active},
+            ip=_obtener_ip(request),
+        )
+        return redirect("usuarios:gestion")
+
+
+class UsuarioEliminarVista(RolRequeridoMixin, View):
+    """Elimina una cuenta por POST. Nunca permite eliminar la propia."""
+
+    def post(self, request, pk):
+        usuario = get_object_or_404(Usuario, pk=pk)
+
+        # Un administrador no puede eliminar su propia cuenta.
+        if usuario.pk == request.user.pk:
+            messages.error(request, "No puedes eliminar tu propia cuenta.")
+            return redirect("usuarios:gestion")
+
+        try:
+            nombre = usuario.username
+            usuario.delete()
+        except ProtectedError:
+            messages.error(
+                request,
+                f"No se puede eliminar a '{usuario.username}' porque tiene ventas u otro "
+                "historial asociado en el sistema. Desactívalo en su lugar.",
+            )
+            return redirect("usuarios:gestion")
+
+        messages.success(request, f"Usuario '{nombre}' eliminado permanentemente.")
+        registrar_evento(
+            tipo="usuario_eliminado",
+            usuario=request.user,
+            detalle={"usuario_eliminado": nombre, "usuario_id": pk},
             ip=_obtener_ip(request),
         )
         return redirect("usuarios:gestion")

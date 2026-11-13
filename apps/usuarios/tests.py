@@ -398,3 +398,60 @@ def test_acciones_de_gestion_registran_eventos(mock_evento, client, admin, vende
     )
     tipos = [c.kwargs["tipo"] for c in mock_evento.call_args_list]
     assert "usuario_creado" in tipos
+
+
+# ==========================================================
+# Eliminar usuario (con modal de confirmación)
+# ==========================================================
+
+
+def test_eliminar_usuario_sin_historial(client, admin, vendedor):
+    client.force_login(admin)
+    r = client.post(reverse("usuarios:gestion_eliminar", args=[vendedor.pk]))
+    assert r.status_code == 302
+    assert not Usuario.objects.filter(pk=vendedor.pk).exists()
+
+
+def test_eliminar_no_puede_ser_el_propio_usuario(client, admin):
+    client.force_login(admin)
+    r = client.post(reverse("usuarios:gestion_eliminar", args=[admin.pk]), follow=True)
+    assert r.status_code == 200
+    assert Usuario.objects.filter(pk=admin.pk).exists()
+    assert "No puedes eliminar tu propia cuenta" in r.content.decode()
+
+
+def test_eliminar_usuario_con_ventas_esta_protegido(client, admin, vendedor, db):
+    from apps.ventas.models import Venta
+
+    Venta.objects.create(
+        vendedor=vendedor, subtotal=1000, descuento=0, iva=0, total=1000,
+    )
+    client.force_login(admin)
+    r = client.post(reverse("usuarios:gestion_eliminar", args=[vendedor.pk]), follow=True)
+    assert r.status_code == 200
+    assert Usuario.objects.filter(pk=vendedor.pk).exists()
+    contenido = r.content.decode()
+    assert "No se puede eliminar" in contenido and "historial" in contenido
+
+
+def test_eliminar_no_llega_al_vendedor(client, vendedor, admin):
+    client.force_login(vendedor)
+    assert client.post(reverse("usuarios:gestion_eliminar", args=[admin.pk])).status_code == 403
+
+
+def test_lista_muestra_boton_eliminar_y_modal(client, admin, vendedor):
+    client.force_login(admin)
+    html = client.get(reverse("usuarios:gestion")).content.decode()
+    # Botón Eliminar con su modal bien enlazado.
+    assert 'data-abrir-modal="modal-eliminar-%d"' % vendedor.pk in html
+    assert 'id="modal-eliminar-%d"' % vendedor.pk in html
+    assert 'action="%s"' % reverse("usuarios:gestion_eliminar", args=[vendedor.pk]) in html
+    assert "PERMANENTE" in html and "vendedor1" in html
+    # El modal de toggle quedó reparado: ID limpio y form_action completo.
+    assert 'id="modal-toggle-%d"' % vendedor.pk in html
+    assert 'data-abrir-modal="modal-toggle-%d"' % vendedor.pk in html
+    assert 'action="%s"' % reverse("usuarios:gestion_toggle_activo", args=[vendedor.pk]) in html
+    # CSRF presente en los formularios de los modales.
+    assert 'name="csrfmiddlewaretoken"' in html
+    # La búsqueda ya no autocompleta con el historial del navegador.
+    assert 'autocomplete="off"' in html

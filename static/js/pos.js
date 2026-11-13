@@ -1,3 +1,11 @@
+/* Punto de venta de supermercado — Librería Punto Aparte.
+ *
+ * Panel izquierdo: buscador (lector ISBN/código de barras) + grilla con
+ * filtro por categoría + historial del día. Panel derecho: carrito con
+ * desglose Neto / IVA / Total. Modal de cobro con boleta/factura (RUT
+ * módulo 11 en vivo), efectivo con vuelto y terminal externo no integrado.
+ * Al confirmar se muestra el ticket térmico 80mm imprimible.
+ */
 (function () {
   "use strict";
 
@@ -7,19 +15,38 @@
   var URL_BUSCAR = raiz.dataset.urlBuscar;
   var URL_CALCULAR = raiz.dataset.urlCalcular;
   var URL_COBRAR = raiz.dataset.urlCobrar;
+  var URL_HISTORIAL = raiz.dataset.urlHistorial;
+  var URL_BOLETA = raiz.dataset.urlBoleta || ""; // /ventas/0/boleta/ → se reemplaza el 0
 
   var elBuscador = document.getElementById("pos-buscador");
   var elSugerencias = document.getElementById("pos-sugerencias");
+  var elCategorias = document.getElementById("pos-categorias");
+  var elGrilla = document.getElementById("pos-grilla");
   var elError = document.getElementById("pos-error");
-  var elCuerpo = document.getElementById("pos-carrito");
+  var elCarrito = document.getElementById("pos-carrito");
+  var elCarritoN = document.getElementById("pos-carrito-n");
   var elDescuentoPct = document.getElementById("pos-descuento-pct");
-  var elSubtotal = document.getElementById("pos-subtotal");
-  var elDescuento = document.getElementById("pos-descuento");
+  var elNeto = document.getElementById("pos-neto");
   var elIva = document.getElementById("pos-iva");
   var elTotal = document.getElementById("pos-total");
   var elAvisoIva = document.getElementById("pos-aviso-iva");
   var elCobrar = document.getElementById("pos-cobrar");
-  var elModal = document.getElementById("pos-modal");
+  var elCancelarVenta = document.getElementById("pos-cancelar-venta");
+  var elBtnHistorial = document.getElementById("pos-btn-historial");
+
+  var elModalCobro = document.getElementById("pos-modal-cobro");
+  var elModalHistorial = document.getElementById("pos-modal-historial");
+  var elModalTicket = document.getElementById("pos-modal-ticket");
+
+  var elDocBoleta = elModalCobro.querySelector('input[value="boleta"]');
+  var elDocFactura = elModalCobro.querySelector('input[value="factura"]');
+  var elFacturaCampos = document.getElementById("pos-factura-campos");
+  var elFacturaRut = document.getElementById("pos-factura-rut");
+  var elFacturaRazon = document.getElementById("pos-factura-razon");
+  var elFacturaGiro = document.getElementById("pos-factura-giro");
+  var elFacturaDireccion = document.getElementById("pos-factura-direccion");
+  var elRutEstado = document.getElementById("pos-rut-estado");
+
   var elPagos = document.getElementById("pos-pagos");
   var elModalTotal = document.getElementById("pos-modal-total");
   var elPagado = document.getElementById("pos-pagado");
@@ -27,6 +54,13 @@
   var elVuelto = document.getElementById("pos-vuelto");
   var elModalError = document.getElementById("pos-modal-error");
   var elConfirmar = document.getElementById("pos-modal-confirmar");
+  var elAgregarPago = document.getElementById("pos-agregar-pago");
+
+  var elHistorialLista = document.getElementById("pos-historial-lista");
+  var elTicket = document.getElementById("pos-ticket");
+  var elBtnImprimir = document.getElementById("pos-ticket-imprimir");
+  var elBtnNuevaVenta = document.getElementById("pos-ticket-nueva");
+  var elToast = document.getElementById("pos-toast");
 
   var formatoCLP = new Intl.NumberFormat("es-CL", {
     style: "currency",
@@ -34,15 +68,24 @@
     maximumFractionDigits: 0,
   });
 
-  // Estado
+  var MEDIOS = [
+    ["efectivo", "Efectivo"],
+    ["tarjeta", "Tarjeta (POS externo)"],
+    ["transferencia", "Transferencia"],
+  ];
+  var TIPOS_TARJETA = [["debito", "Débito"], ["credito", "Crédito"], ["prepago", "Prepago"]];
+
+  // ---------- estado ----------
   var lineas = []; // [{producto_id, sku, nombre, cantidad, precio_unitario, subtotal, stock}]
   var totales = { subtotal: "0", descuento: "0", iva: "0", total: "0", iva_pendiente: false };
   var descuentoPct = "0";
-  var seleccionado = null; // producto_id de la línea seleccionada
-  var cola = Promise.resolve(); // serializa las operaciones (escáner rápido)
+  var seleccionado = null;
+  var cola = Promise.resolve(); // serializa operaciones (escáner rápido)
   var sugerencias = [];
   var sugerenciaActiva = -1;
-  var pagos = []; // [{medio, monto}] del modal de cobro (monto como texto)
+  var categoriaActiva = "";
+  var temporizadorBusqueda = null;
+  var pagos = []; // [{medio, monto, tipo_tarjeta, codigo_autorizacion}]
   var cobrando = false;
 
   // ---------- utilidades ----------
@@ -51,9 +94,25 @@
     return valor === null || valor === undefined ? "—" : formatoCLP.format(Number(valor));
   }
 
+  function el(tag, clase, texto) {
+    var nodo = document.createElement(tag);
+    if (clase) nodo.className = clase;
+    if (texto !== undefined) nodo.textContent = texto;
+    return nodo;
+  }
+
   function tokenCsrf() {
-    var el = raiz.querySelector("input[name=csrfmiddlewaretoken]");
-    return el ? el.value : "";
+    var elInput = raiz.querySelector("input[name=csrfmiddlewaretoken]");
+    return elInput ? elInput.value : "";
+  }
+
+  var toastTimer = null;
+  function toast(mensaje, esError) {
+    elToast.textContent = mensaje;
+    elToast.classList.toggle("error", Boolean(esError));
+    elToast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { elToast.hidden = true; }, 3200);
   }
 
   function mostrarError(mensaje) {
@@ -64,19 +123,14 @@
   function limpiarError() {
     elError.hidden = true;
     elError.textContent = "";
-    var exito = document.getElementById("pos-exito");
-    if (exito) exito.hidden = true;
   }
 
   function enfocarBuscador() {
     elBuscador.focus();
   }
 
-  function el(tag, clase, texto) {
-    var nodo = document.createElement(tag);
-    if (clase) nodo.className = clase;
-    if (texto !== undefined) nodo.textContent = texto;
-    return nodo;
+  function urlBoleta(id) {
+    return URL_BOLETA.replace("/0/boleta/", "/" + id + "/boleta/");
   }
 
   // ---------- servidor ----------
@@ -103,14 +157,72 @@
     }).then(respuestaJson);
   }
 
-  function buscarEnServidor(termino) {
-    return fetch(URL_BUSCAR + "?q=" + encodeURIComponent(termino), {
+  function buscarEnServidor(termino, categoria) {
+    var qs = "?q=" + encodeURIComponent(termino);
+    if (categoria) qs += "&categoria_id=" + encodeURIComponent(categoria);
+    return fetch(URL_BUSCAR + qs, {
       credentials: "same-origin",
       headers: { Accept: "application/json" },
     }).then(respuestaJson);
   }
 
-  // ---------- operaciones sobre el carrito ----------
+  // ---------- catálogo (grilla) ----------
+
+  function dibujarGrilla(productos, mensajeVacio) {
+    elGrilla.textContent = "";
+    if (!productos.length) {
+      elGrilla.appendChild(el("p", "pos-grilla-vacio", mensajeVacio ||
+        "Escanea un código de barras o busca un producto."));
+      return;
+    }
+    productos.forEach(function (p) {
+      var sinStock = p.stock <= 0;
+      var bajo = !sinStock && p.stock <= p.stock_minimo;
+      var card = el("button", "pos-card" + (sinStock ? " pos-card-sin-stock" : ""));
+      card.type = "button";
+      card.dataset.id = String(p.id);
+
+      card.appendChild(el("span", "pos-card-nombre", p.nombre));
+      card.appendChild(el("span", "pos-card-meta", p.sku + (p.categoria ? " · " + p.categoria : "")));
+      var pie = el("span", "pos-card-pie");
+      pie.appendChild(el("span", "pos-card-precio", dinero(p.precio)));
+      if (sinStock) pie.appendChild(el("span", "pos-badge pos-badge-agotado", "Sin stock"));
+      else if (bajo) pie.appendChild(el("span", "pos-badge pos-badge-bajo", "Stock bajo: " + p.stock));
+      else pie.appendChild(el("span", "pos-badge pos-badge-ok", "Stock: " + p.stock));
+      card.appendChild(pie);
+
+      card.addEventListener("click", function () {
+        if (sinStock) {
+          toast("«" + p.nombre + "» no tiene stock disponible.", true);
+          return;
+        }
+        agregarProducto(p);
+      });
+      elGrilla.appendChild(card);
+    });
+  }
+
+  function recargarGrilla(termino) {
+    return buscarEnServidor(termino || "", categoriaActiva).then(function (r) {
+      dibujarGrilla(r.resultados,
+        termino ? "Sin resultados para «" + termino + "»." :
+          "No hay productos en esta categoría.");
+      return r;
+    }).catch(function (e) { mostrarError(e.message); return null; });
+  }
+
+  elCategorias.addEventListener("click", function (ev) {
+    var btn = ev.target.closest(".pos-cat");
+    if (!btn) return;
+    categoriaActiva = btn.dataset.categoria || "";
+    Array.prototype.forEach.call(elCategorias.children, function (b) {
+      b.classList.toggle("activa", b === btn);
+    });
+    recargarGrilla(elBuscador.value.trim());
+    enfocarBuscador();
+  });
+
+  // ---------- carrito ----------
 
   function itemsActuales() {
     return lineas.map(function (l) {
@@ -118,12 +230,10 @@
     });
   }
 
-  // Aplica un cambio candidato: si el servidor lo rechaza, el carrito queda igual.
   function aplicar(items, pct, despues) {
     cola = cola.then(function () {
       return calcularEnServidor(items, pct)
         .then(function (r) {
-          // Conserva el orden en que el vendedor agregó los productos.
           var porId = {};
           r.lineas.forEach(function (l) { porId[l.producto_id] = l; });
           lineas = items
@@ -137,22 +247,27 @@
         })
         .catch(function (e) {
           mostrarError(e.message);
-          // Restaura lo que el usuario veía (p. ej. el % o la cantidad rechazada).
           elDescuentoPct.value = descuentoPct;
           dibujar();
-        })
-        .then(enfocarBuscador);
+        });
     });
     return cola;
   }
 
   function agregarProducto(producto) {
+    var existente = lineas.filter(function (l) { return l.producto_id === producto.id; })[0];
+    var enCarrito = existente ? existente.cantidad : 0;
+    if (enCarrito + 1 > producto.stock) {
+      toast("Stock insuficiente: quedan " + producto.stock + " de «" + producto.nombre + "».", true);
+      enfocarBuscador();
+      return cola;
+    }
     var items = itemsActuales();
-    var existente = items.filter(function (i) { return i.producto_id === producto.id; })[0];
     if (existente) existente.cantidad += 1;
     else items.push({ producto_id: producto.id, cantidad: 1 });
     seleccionado = producto.id;
-    return aplicar(items, descuentoPct);
+    toast("Agregado: " + producto.nombre);
+    return aplicar(items, descuentoPct, enfocarBuscador);
   }
 
   function cambiarCantidad(id, cantidad) {
@@ -171,60 +286,87 @@
     return aplicar(itemsActuales(), valor === "" ? "0" : valor);
   }
 
-  // ---------- dibujo ----------
+  function cancelarVenta() {
+    if (!lineas.length) return;
+    seleccionado = null;
+    return aplicar([], "0", function () {
+      toast("Venta cancelada: el carrito quedó vacío.");
+      enfocarBuscador();
+    });
+  }
 
   function dibujar() {
-    elCuerpo.textContent = "";
+    elCarrito.textContent = "";
+    var nItems = 0;
     if (!lineas.length) {
-      var vacio = el("tr", "pos-vacio");
-      var celda = el("td", null, "El carrito está vacío.");
-      celda.colSpan = 5;
-      vacio.appendChild(celda);
-      elCuerpo.appendChild(vacio);
+      elCarrito.appendChild(el("p", "pos-carrito-vacio",
+        "Sin productos. Escanea o busca para agregar."));
     }
     lineas.forEach(function (l) {
-      var fila = el("tr", l.producto_id === seleccionado ? "pos-seleccionada" : "");
+      nItems += l.cantidad;
+      var fila = el("div", "pos-linea");
       fila.dataset.id = String(l.producto_id);
 
-      var tdNombre = el("td");
-      tdNombre.appendChild(el("span", "pos-nombre", l.nombre));
-      tdNombre.appendChild(el("small", "pos-sku", l.sku));
-      fila.appendChild(tdNombre);
+      var caja = el("div");
+      caja.appendChild(el("span", "pos-linea-nombre", l.nombre));
+      caja.appendChild(el("span", "pos-linea-precio",
+        dinero(l.precio_unitario) + " c/u"));
+      fila.appendChild(caja);
 
-      fila.appendChild(el("td", "pos-num", dinero(l.precio_unitario)));
+      var controles = el("div", "pos-linea-controles");
+      var btnMenos = el("button", "pos-btn-cant", "−");
+      btnMenos.type = "button";
+      btnMenos.setAttribute("aria-label", "Restar una unidad de " + l.nombre);
+      btnMenos.addEventListener("click", function () {
+        if (l.cantidad > 1) cambiarCantidad(l.producto_id, l.cantidad - 1);
+        else quitar(l.producto_id);
+      });
+      controles.appendChild(btnMenos);
 
-      var tdCant = el("td", "pos-num");
       var inp = el("input", "pos-cantidad");
       inp.type = "number";
       inp.min = "1";
       inp.step = "1";
       inp.max = String(l.stock);
       inp.value = String(l.cantidad);
-      inp.setAttribute("aria-label", "Cantidad de " + l.nombre);
       inp.dataset.id = String(l.producto_id);
       inp.dataset.hecho = String(l.cantidad);
-      tdCant.appendChild(inp);
-      fila.appendChild(tdCant);
+      inp.setAttribute("aria-label", "Cantidad de " + l.nombre);
+      controles.appendChild(inp);
 
-      fila.appendChild(el("td", "pos-num", dinero(l.subtotal)));
+      var btnMas = el("button", "pos-btn-cant", "+");
+      btnMas.type = "button";
+      btnMas.setAttribute("aria-label", "Agregar una unidad de " + l.nombre);
+      btnMas.addEventListener("click", function () {
+        if (l.cantidad + 1 > l.stock) {
+          toast("Stock insuficiente: quedan " + l.stock + ".", true);
+          return;
+        }
+        cambiarCantidad(l.producto_id, l.cantidad + 1);
+      });
+      controles.appendChild(btnMas);
 
-      var tdQuitar = el("td");
-      var btn = el("button", "pos-quitar", "✕");
-      btn.type = "button";
-      btn.dataset.id = String(l.producto_id);
-      btn.setAttribute("aria-label", "Quitar " + l.nombre);
-      tdQuitar.appendChild(btn);
-      fila.appendChild(tdQuitar);
+      var btnQuitar = el("button", "pos-quitar", "✕");
+      btnQuitar.type = "button";
+      btnQuitar.setAttribute("aria-label", "Quitar " + l.nombre);
+      btnQuitar.addEventListener("click", function () { quitar(l.producto_id); });
+      controles.appendChild(btnQuitar);
 
-      elCuerpo.appendChild(fila);
+      fila.appendChild(controles);
+      fila.appendChild(el("div", "pos-linea-sub", dinero(l.subtotal)));
+      elCarrito.appendChild(fila);
     });
 
-    elSubtotal.textContent = dinero(totales.subtotal);
-    elDescuento.textContent = dinero(totales.descuento);
+    elCarritoN.textContent = nItems + (nItems === 1 ? " ítem" : " ítems");
+    // Precios con IVA incluido: Neto = Total - IVA (cuadra exacto, en CLP).
+    var totalNum = Number(totales.total);
+    var netoNum = totales.total === null ? 0 : totalNum - Number(totales.iva);
+    elNeto.textContent = dinero(netoNum);
     elIva.textContent = dinero(totales.iva);
     elTotal.textContent = dinero(totales.total);
     elAvisoIva.hidden = !totales.iva_pendiente;
     elCobrar.disabled = !(lineas.length && totales.total !== null);
+    elCancelarVenta.disabled = !lineas.length;
     elDescuentoPct.value = descuentoPct;
 
     document.dispatchEvent(
@@ -261,8 +403,9 @@
     productos.forEach(function (p) {
       var li = el("li");
       li.setAttribute("role", "option");
-      li.appendChild(el("span", "pos-nombre", p.nombre));
-      li.appendChild(el("small", "pos-sku", p.sku + " · " + dinero(p.precio) + " · stock " + p.stock));
+      li.appendChild(el("span", "pos-card-nombre", p.nombre));
+      li.appendChild(el("small", "pos-card-meta",
+        p.sku + " · " + dinero(p.precio) + " · stock " + p.stock));
       li.addEventListener("mousedown", function (ev) {
         ev.preventDefault(); // evita perder el foco del buscador
         elegirSugerencia(p);
@@ -280,202 +423,27 @@
   }
 
   function buscar(termino) {
-    return buscarEnServidor(termino)
-      .then(function (r) {
-        if (!r.resultados.length) {
-          mostrarError("No se encontró ningún producto para «" + termino + "».");
-          elBuscador.select();
-          return;
-        }
-        limpiarError();
-        if (r.exacto || r.resultados.length === 1) {
-          elBuscador.value = "";
-          ocultarSugerencias();
-          return agregarProducto(r.resultados[0]);
-        }
-        mostrarSugerencias(r.resultados);
-      })
-      .catch(function (e) {
-        mostrarError(e.message);
+    return buscarEnServidor(termino, categoriaActiva).then(function (r) {
+      if (!r.resultados.length) {
+        mostrarError("No se encontró ningún producto para «" + termino + "».");
         elBuscador.select();
-      });
-  }
-
-  // ---------- cobro ----------
-
-  var MEDIOS = [
-    ["efectivo", "Efectivo"],
-    ["tarjeta", "Tarjeta"],
-    ["transferencia", "Transferencia"],
-  ];
-
-  function entero(texto) {
-    var t = String(texto).trim();
-    return /^\d+$/.test(t) && Number(t) > 0 ? Number(t) : null;
-  }
-
-  // Misma regla que el servidor (resolver_pagos), solo para orientar al cajero:
-  // el servidor vuelve a validar todo.
-  function evaluarPagos() {
-    var total = Number(totales.total);
-    var efectivo = 0, otros = 0, suma = 0, hayInvalido = false;
-    pagos.forEach(function (p) {
-      var m = entero(p.monto);
-      if (m === null) { hayInvalido = true; return; }
-      suma += m;
-      if (p.medio === "efectivo") efectivo += m; else otros += m;
-    });
-    var r = { total: total, suma: suma, pendiente: Math.max(0, total - suma),
-              vuelto: 0, valido: false, mensaje: "" };
-    if (!pagos.length || hayInvalido) {
-      r.mensaje = "Ingresa montos enteros mayores que cero.";
-    } else if (otros > total) {
-      r.mensaje = "Tarjeta y transferencia no pueden superar el total.";
-    } else if (efectivo === 0) {
-      r.valido = otros === total;
-      if (!r.valido) r.mensaje = "Pago insuficiente.";
-    } else if (otros === total) {
-      r.mensaje = "El efectivo no es necesario: el total ya está cubierto.";
-    } else if (efectivo < total - otros) {
-      r.mensaje = "Pago insuficiente.";
-    } else {
-      r.valido = true;
-      r.vuelto = efectivo - (total - otros);
-    }
-    if (r.valido) r.pendiente = 0;
-    return r;
-  }
-
-  function recalcularPagos() {
-    var r = evaluarPagos();
-    elPagado.textContent = dinero(r.suma);
-    elPendiente.textContent = dinero(r.pendiente);
-    elVuelto.textContent = dinero(r.vuelto);
-    elConfirmar.disabled = !r.valido || cobrando;
-    if (!cobrando) {
-      if (r.mensaje && r.suma > 0) { elModalError.textContent = r.mensaje; elModalError.hidden = false; }
-      else { elModalError.hidden = true; elModalError.textContent = ""; }
-    }
-    return r;
-  }
-
-  function dibujarPagos(enfocarUltimo) {
-    elPagos.textContent = "";
-    pagos.forEach(function (p, i) {
-      var fila = el("div", "pos-pago");
-      var sel = el("select");
-      sel.setAttribute("aria-label", "Medio de pago");
-      MEDIOS.forEach(function (m) {
-        var op = el("option", null, m[1]);
-        op.value = m[0];
-        if (m[0] === p.medio) op.selected = true;
-        sel.appendChild(op);
-      });
-      sel.addEventListener("change", function () { p.medio = sel.value; recalcularPagos(); });
-
-      var inp = el("input");
-      inp.type = "text";
-      inp.inputMode = "numeric";
-      inp.value = p.monto;
-      inp.setAttribute("aria-label", "Monto");
-      inp.addEventListener("input", function () { p.monto = inp.value; recalcularPagos(); });
-      inp.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter") { ev.preventDefault(); if (!elConfirmar.disabled) confirmarCobro(); }
-      });
-
-      fila.appendChild(sel);
-      fila.appendChild(inp);
-      if (pagos.length > 1) {
-        var q = el("button", "pos-quitar", "✕");
-        q.type = "button";
-        q.setAttribute("aria-label", "Quitar este pago");
-        q.addEventListener("click", function () { pagos.splice(i, 1); dibujarPagos(); recalcularPagos(); });
-        fila.appendChild(q);
+        dibujarGrilla([], "Sin resultados para «" + termino + "».");
+        return;
       }
-      elPagos.appendChild(fila);
-    });
-    if (enfocarUltimo) {
-      var campos = elPagos.querySelectorAll("input");
-      if (campos.length) { campos[campos.length - 1].focus(); campos[campos.length - 1].select(); }
-    }
-  }
-
-  function abrirCobro() {
-    if (!lineas.length || totales.total === null || elModal.open) return;
-    pagos = [{ medio: "efectivo", monto: String(totales.total) }];
-    elModalTotal.textContent = dinero(totales.total);
-    elModalError.hidden = true;
-    dibujarPagos(false);
-    recalcularPagos();
-    elModal.showModal();
-    var campo = elPagos.querySelector("input");
-    if (campo) { campo.focus(); campo.select(); }
-  }
-
-  function cerrarCobro() {
-    if (elModal.open) elModal.close();
-    enfocarBuscador();
-  }
-
-  function mostrarExito(mensaje) {
-    var caja = document.getElementById("pos-exito");
-    if (!caja) {
-      caja = el("div", "pos-exito");
-      caja.id = "pos-exito";
-      caja.setAttribute("role", "status");
-      elError.parentNode.insertBefore(caja, elError);
-    }
-    caja.textContent = mensaje;
-    caja.hidden = false;
-  }
-
-  function confirmarCobro() {
-    var r = evaluarPagos();
-    if (!r.valido || cobrando) return;
-    cobrando = true; // evita doble envío
-    elConfirmar.disabled = true;
-    elModalError.hidden = true;
-
-    cola = cola.then(function () {
-      return fetch(URL_COBRAR, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-CSRFToken": tokenCsrf() },
-        body: JSON.stringify({
-          items: itemsActuales(),
-          descuento_pct: descuentoPct,
-          pagos: pagos.map(function (p) { return { medio: p.medio, monto: Number(p.monto) }; }),
-        }),
-      })
-        .then(respuestaJson)
-        .then(function (venta) {
-          cobrando = false;
-          elModal.close();
-          limpiarError();
-          descuentoPct = "0";
-          lineas = [];
-          seleccionado = null;
-          return calcularEnServidor([], "0").then(function (vacio) {
-            totales = vacio;
-            dibujar();
-            mostrarExito("Venta #" + venta.venta_id + " registrada · Total " + dinero(venta.total) +
-              (Number(venta.vuelto) > 0 ? " · Vuelto " + dinero(venta.vuelto) : ""));
-            document.dispatchEvent(new CustomEvent("pos:venta-finalizada", { detail: venta }));
-            if (venta.boleta_url) window.open(venta.boleta_url, "_blank");
-            enfocarBuscador();
-          });
-        })
-        .catch(function (e) {
-          cobrando = false;
-          recalcularPagos();
-          elModalError.textContent = e.message;
-          elModalError.hidden = false;
-          if (e.fatal) elConfirmar.disabled = true;
-        });
+      limpiarError();
+      if (r.exacto || r.resultados.length === 1) {
+        elBuscador.value = "";
+        ocultarSugerencias();
+        return agregarProducto(r.resultados[0]);
+      }
+      // Varias coincidencias: se muestran en la grilla y como sugerencias.
+      dibujarGrilla(r.resultados);
+      mostrarSugerencias(r.resultados);
+    }).catch(function (e) {
+      mostrarError(e.message);
+      elBuscador.select();
     });
   }
-
-  // ---------- eventos ----------
 
   elBuscador.addEventListener("keydown", function (ev) {
     var hayLista = !elSugerencias.hidden && sugerencias.length > 0;
@@ -500,39 +468,35 @@
     }
   });
 
-  // Si el vendedor edita el texto, la lista anterior ya no corresponde.
-  elBuscador.addEventListener("input", ocultarSugerencias);
+  elBuscador.addEventListener("input", function () {
+    ocultarSugerencias();
+    clearTimeout(temporizadorBusqueda);
+    temporizadorBusqueda = setTimeout(function () {
+      recargarGrilla(elBuscador.value.trim());
+    }, 250);
+  });
   elBuscador.addEventListener("blur", function () {
     setTimeout(ocultarSugerencias, 150);
   });
 
-  elCuerpo.addEventListener("click", function (ev) {
-    var btn = ev.target.closest(".pos-quitar");
-    if (btn) {
-      quitar(Number(btn.dataset.id));
-      return;
-    }
-    var fila = ev.target.closest("tr[data-id]");
-    if (fila) {
-      seleccionado = Number(fila.dataset.id);
-      Array.prototype.forEach.call(elCuerpo.querySelectorAll("tr"), function (tr) {
-        tr.classList.toggle("pos-seleccionada", tr === fila);
-      });
-    }
-  });
+  // ---------- cantidades (carrito) ----------
 
-  // Cantidad: Enter confirma, Escape cancela, salir del campo confirma.
   function confirmarCantidad(inp) {
     var id = Number(inp.dataset.id);
     var actual = lineas.filter(function (l) { return l.producto_id === id; })[0];
     if (!actual) return;
     var texto = inp.value.trim();
-    // Enter y la pérdida de foco disparan esto dos veces: se ignora la repetición.
     if (inp.dataset.hecho === texto) return;
     var valor = Number(texto);
     if (!/^\d+$/.test(texto) || !Number.isInteger(valor) || valor < 1) {
-      mostrarError("La cantidad debe ser un número entero mayor que cero.");
+      toast("La cantidad debe ser un número entero mayor que cero.", true);
       inp.value = String(actual.cantidad);
+      inp.dataset.hecho = inp.value;
+      return;
+    }
+    if (valor > actual.stock) {
+      toast("Stock insuficiente: quedan " + actual.stock + ".", true);
+      inp.value = String(actual.stock);
       inp.dataset.hecho = inp.value;
       return;
     }
@@ -540,7 +504,7 @@
     cambiarCantidad(id, valor);
   }
 
-  elCuerpo.addEventListener("keydown", function (ev) {
+  elCarrito.addEventListener("keydown", function (ev) {
     var inp = ev.target.closest(".pos-cantidad");
     if (!inp) return;
     if (ev.key === "Enter") {
@@ -554,7 +518,7 @@
     }
   });
 
-  elCuerpo.addEventListener("focusout", function (ev) {
+  elCarrito.addEventListener("focusout", function (ev) {
     if (ev.target.classList && ev.target.classList.contains("pos-cantidad")) {
       confirmarCantidad(ev.target);
     }
@@ -570,37 +534,493 @@
     cambiarDescuento(elDescuentoPct.value.trim());
   });
 
-  document.addEventListener("keydown", function (ev) {
-    if (ev.key === "F4") {
-      ev.preventDefault();
-      cola = cola.then(abrirCobro);
-    } else if (ev.key === "F2") {
-      ev.preventDefault();
-      if (!lineas.length) return;
-      var id = seleccionado !== null ? seleccionado : lineas[lineas.length - 1].producto_id;
-      var inp = elCuerpo.querySelector('.pos-cantidad[data-id="' + id + '"]');
-      if (inp) {
-        seleccionado = id;
-        inp.focus();
-        inp.select();
-      }
-    } else if (ev.key === "Delete" && document.activeElement === elBuscador &&
-               elBuscador.value === "" && seleccionado !== null) {
-      ev.preventDefault();
-      quitar(seleccionado);
+  // ---------- documento (boleta / factura) ----------
+
+  // RUT módulo 11 en vivo (igual que el servidor).
+  function dvRut(cuerpo) {
+    var suma = 0, factor = 2;
+    for (var i = cuerpo.length - 1; i >= 0; i--) {
+      suma += Number(cuerpo[i]) * factor;
+      factor = factor === 7 ? 2 : factor + 1;
+    }
+    var resto = 11 - (suma % 11);
+    return resto === 11 ? "0" : resto === 10 ? "K" : String(resto);
+  }
+
+  function validarRutFront(valor) {
+    var limpio = (valor || "").toUpperCase().replace(/\./g, "").replace(/\s/g, "");
+    var partes = limpio.split("-");
+    var cuerpo = partes.length > 1 ? partes[0] : limpio.slice(0, -1);
+    var dv = partes.length > 1 ? partes[1] : limpio.slice(-1);
+    cuerpo = cuerpo.replace(/^0+/, "");
+    if (!/^\d{7,8}$/.test(cuerpo)) return false;
+    return dvRut(cuerpo) === dv.toUpperCase();
+  }
+
+  function marcarRut() {
+    var valor = elFacturaRut.value.trim();
+    elRutEstado.hidden = !valor;
+    if (!valor) return;
+    var ok = validarRutFront(valor);
+    elRutEstado.textContent = ok ? "✓" : "✗ DV inválido";
+    elRutEstado.classList.toggle("pos-rut-ok", ok);
+    elRutEstado.classList.toggle("pos-rut-malo", !ok);
+  }
+
+  function tipoDocumentoActual() {
+    return elDocFactura.checked ? "factura" : "boleta";
+  }
+
+  function documentoActual() {
+    return {
+      tipo_documento: tipoDocumentoActual(),
+      rut_receptor: elFacturaRut.value.trim(),
+      razon_social: elFacturaRazon.value.trim(),
+      giro: elFacturaGiro.value.trim(),
+      direccion_receptor: elFacturaDireccion.value.trim(),
+    };
+  }
+
+  function facturaCompleta() {
+    if (tipoDocumentoActual() === "boleta") return true;
+    return validarRutFront(elFacturaRut.value) &&
+      elFacturaRazon.value.trim() !== "" &&
+      elFacturaGiro.value.trim() !== "" &&
+      elFacturaDireccion.value.trim() !== "";
+  }
+
+  elModalCobro.addEventListener("change", function (ev) {
+    if (ev.target.name !== "pos-tipo-doc") return;
+    elFacturaCampos.hidden = tipoDocumentoActual() !== "factura";
+    if (tipoDocumentoActual() === "factura") {
+      elFacturaRut.focus();
+      recalcularPagos();
     }
   });
 
-  elCobrar.addEventListener("click", function () { cola = cola.then(abrirCobro); });
-  document.getElementById("pos-agregar-pago").addEventListener("click", function () {
+  elFacturaRut.addEventListener("input", marcarRut);
+
+  // ---------- cobro ----------
+
+  function entero(texto) {
+    var t = String(texto).trim().replace(/[.\s]/g, "");
+    return /^\d+$/.test(t) && Number(t) > 0 ? Number(t) : null;
+  }
+
+  // Misma regla que el servidor (resolver_pagos), solo para orientar al cajero:
+  // el servidor vuelve a validar todo.
+  function evaluarPagos() {
+    var total = Number(totales.total);
+    var efectivo = 0, otros = 0, suma = 0, hayInvalido = false;
+    pagos.forEach(function (p) {
+      var m = entero(p.monto);
+      if (m === null) { hayInvalido = true; return; }
+      suma += m;
+      if (p.medio === "efectivo") efectivo += m; else otros += m;
+    });
+    var r = { total: total, suma: suma, pendiente: Math.max(0, total - suma),
+              vuelto: 0, valido: false, mensaje: "" };
+    if (!pagos.length || hayInvalido) {
+      r.mensaje = "Ingresa montos enteros mayores que cero.";
+    } else if (otros > total) {
+      r.mensaje = "Tarjeta y transferencia no pueden superar el total.";
+    } else if (efectivo === 0) {
+      r.valido = otros === total && facturaCompleta();
+      if (otros !== total) r.mensaje = "Pago insuficiente.";
+      else if (!facturaCompleta()) r.mensaje = "Completa los datos de la factura (RUT válido, razón social, giro y dirección).";
+    } else if (otros === total) {
+      r.mensaje = "El efectivo no es necesario: el total ya está cubierto.";
+    } else if (efectivo < total - otros) {
+      r.mensaje = "Pago insuficiente.";
+    } else if (!facturaCompleta()) {
+      r.mensaje = "Completa los datos de la factura (RUT válido, razón social, giro y dirección).";
+    } else {
+      r.valido = true;
+      r.vuelto = efectivo - (total - otros);
+    }
+    if (r.valido) r.pendiente = 0;
+    return r;
+  }
+
+  function recalcularPagos() {
     var r = evaluarPagos();
-    pagos.push({ medio: "tarjeta", monto: r.pendiente > 0 ? String(r.pendiente) : "" });
+    elPagado.textContent = dinero(r.suma);
+    elPendiente.textContent = dinero(r.pendiente);
+    elVuelto.textContent = dinero(r.vuelto);
+    elConfirmar.disabled = !r.valido || cobrando;
+    if (!cobrando) {
+      if (r.mensaje && r.suma > 0) { elModalError.textContent = r.mensaje; elModalError.hidden = false; }
+      else { elModalError.hidden = true; elModalError.textContent = ""; }
+    }
+    return r;
+  }
+
+  // Panel por medio de pago: efectivo (rápidos + vuelto) / terminal externo.
+  function panelPago(pago) {
+    var total = Number(totales.total);
+    if (pago.medio === "efectivo") {
+      var panel = el("div", "pos-efectivo-panel");
+      [["exacto", "Monto exacto"], ["5000", "$5.000"], ["10000", "$10.000"], ["20000", "$20.000"]]
+        .forEach(function (q) {
+          var b = el("button", "pos-quick", q[1]);
+          b.type = "button";
+          b.addEventListener("click", function () {
+            pago.monto = q[0] === "exacto" ? String(total) : q[0];
+            dibujarPagos(false);
+            recalcularPagos();
+          });
+          panel.appendChild(b);
+        });
+      var vuelto = el("div", "pos-quick-vuelto");
+      vuelto.appendChild(el("span", null, "Vuelto"));
+      vuelto.appendChild(el("strong", null, dinero(Math.max(0, Number(pago.monto) - total))));
+      panel.appendChild(vuelto);
+      return panel;
+    }
+    if (pago.medio === "tarjeta" || pago.medio === "transferencia") {
+      var caja = el("div", "pos-efectivo-panel");
+      if (pago.medio === "tarjeta") {
+        var aviso = el("p", "pos-terminal-aviso");
+        aviso.appendChild(document.createTextNode(
+          "Digite en el terminal externo (Transbank / SumUp / Klap): "));
+        aviso.appendChild(el("strong", null, dinero(total)));
+        caja.appendChild(aviso);
+
+        var campos = el("div", "pos-pago-tarjeta");
+        var lTipo = el("label", null, "Tipo de tarjeta");
+        var sel = el("select");
+        TIPOS_TARJETA.forEach(function (t) {
+          var op = el("option", null, t[1]);
+          op.value = t[0];
+          if (t[0] === pago.tipo_tarjeta) op.selected = true;
+          sel.appendChild(op);
+        });
+        sel.addEventListener("change", function () { pago.tipo_tarjeta = sel.value; recalcularPagos(); });
+        lTipo.appendChild(sel);
+        campos.appendChild(lTipo);
+
+        var lCod = el("label", null, "N° de operación / Código de autorización");
+        var inpCod = el("input");
+        inpCod.type = "text";
+        inpCod.value = pago.codigo_autorizacion || "";
+        inpCod.placeholder = "Voucher";
+        inpCod.addEventListener("input", function () { pago.codigo_autorizacion = inpCod.value; });
+        lCod.appendChild(inpCod);
+        campos.appendChild(lCod);
+        caja.appendChild(campos);
+      } else {
+        var avisoT = el("p", "pos-terminal-aviso");
+        avisoT.textContent = "Confirma la transferencia recibida por " + dinero(total) + ".";
+        caja.appendChild(avisoT);
+      }
+      return caja;
+    }
+    return null;
+  }
+
+  function dibujarPagos(enfocarUltimo) {
+    elPagos.textContent = "";
+    pagos.forEach(function (p, i) {
+      var fila = el("div", "pos-pago");
+      var sel = el("select");
+      sel.setAttribute("aria-label", "Medio de pago");
+      MEDIOS.forEach(function (m) {
+        var op = el("option", null, m[1]);
+        op.value = m[0];
+        if (m[0] === p.medio) op.selected = true;
+        sel.appendChild(op);
+      });
+      sel.addEventListener("change", function () {
+        p.medio = sel.value;
+        if (p.medio !== "tarjeta") p.tipo_tarjeta = "";
+        dibujarPagos(false);
+        recalcularPagos();
+      });
+
+      var inp = el("input");
+      inp.type = "text";
+      inp.inputMode = "numeric";
+      inp.value = p.monto;
+      inp.setAttribute("aria-label", "Monto");
+      inp.addEventListener("input", function () {
+        p.monto = inp.value;
+        var r = recalcularPagos();
+        // Actualiza solo el texto del vuelto sin redibujar todo.
+        if (p.medio === "efectivo" && inp.closest(".pos-pago").nextElementSibling &&
+            inp.closest(".pos-pago").nextElementSibling.querySelector(".pos-quick-vuelto strong")) {
+          inp.closest(".pos-pago").nextElementSibling.querySelector(".pos-quick-vuelto strong")
+            .textContent = dinero(Math.max(0, Number(inp.value) - r.total));
+        }
+      });
+      inp.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") { ev.preventDefault(); if (!elConfirmar.disabled) confirmarCobro(); }
+      });
+
+      fila.appendChild(sel);
+      fila.appendChild(inp);
+      if (pagos.length > 1) {
+        var q = el("button", "pos-quitar", "✕");
+        q.type = "button";
+        q.setAttribute("aria-label", "Quitar este pago");
+        q.addEventListener("click", function () { pagos.splice(i, 1); dibujarPagos(); recalcularPagos(); });
+        fila.appendChild(q);
+      }
+      elPagos.appendChild(fila);
+
+      var panel = panelPago(p);
+      if (panel) elPagos.appendChild(panel);
+    });
+    if (enfocarUltimo) {
+      var campos = elPagos.querySelectorAll("input");
+      if (campos.length) { campos[campos.length - 1].focus(); campos[campos.length - 1].select(); }
+    }
+  }
+
+  function abrirCobro() {
+    if (!lineas.length || totales.total === null || elModalCobro.open) return;
+    pagos = [{ medio: "efectivo", monto: String(totales.total), tipo_tarjeta: "", codigo_autorizacion: "" }];
+    elModalTotal.textContent = dinero(totales.total);
+    elModalError.hidden = true;
+    elDocBoleta.checked = true;
+    elFacturaCampos.hidden = true;
+    elFacturaRut.value = "";
+    elFacturaRazon.value = "";
+    elFacturaGiro.value = "";
+    elFacturaDireccion.value = "";
+    elRutEstado.hidden = true;
+    dibujarPagos(false);
+    recalcularPagos();
+    elModalCobro.showModal();
+    var campo = elPagos.querySelector("input");
+    if (campo) { campo.focus(); campo.select(); }
+  }
+
+  function cerrarCobro() {
+    if (elModalCobro.open) elModalCobro.close();
+    enfocarBuscador();
+  }
+
+  // ---------- ticket térmico 80mm ----------
+
+  function linea(fila, izq, der, clase) {
+    var d = el("div", "t-fila " + (clase || ""));
+    d.appendChild(el("span", null, izq));
+    d.appendChild(el("span", "t-num", der));
+    fila.appendChild(d);
+  }
+
+  function renderTicket(doc) {
+    var t = el("div");
+    t.appendChild(el("div", "t-centro t-titulo", "LIBRERÍA PUNTO APARTE"));
+
+    t.appendChild(el("div", "t-sep"));
+    t.appendChild(el("div", "t-centro t-doc", doc.tipo_documento_display.toUpperCase()));
+    t.appendChild(el("div", "t-centro t-gris", "N° " + String(doc.folio).padStart(6, "0")));
+
+    if (doc.tipo_documento === "factura") {
+      t.appendChild(el("div", "t-sep"));
+      t.appendChild(el("div", null, "RUT: " + doc.receptor.rut));
+      t.appendChild(el("div", null, "Señor(es): " + doc.receptor.razon_social));
+      t.appendChild(el("div", null, "Giro: " + doc.receptor.giro));
+      t.appendChild(el("div", null, "Dirección: " + doc.receptor.direccion));
+    }
+
+    t.appendChild(el("div", "t-sep"));
+    t.appendChild(el("div", "t-gris", "Fecha: " + doc.fecha + "  Hora: " + doc.hora));
+    t.appendChild(el("div", "t-gris", "Vendedor: " + doc.vendedor));
+
+    t.appendChild(el("div", "t-sep"));
+    doc.items.forEach(function (i) {
+      var item = el("div", "t-item");
+      item.appendChild(el("span", "t-item-nombre", i.cantidad + "x " + i.nombre));
+      item.appendChild(el("span", "t-num", "$" + Number(i.subtotal).toLocaleString("es-CL")));
+      t.appendChild(item);
+    });
+
+    t.appendChild(el("div", "t-sep"));
+    linea(t, "NETO", "$" + Number(doc.neto).toLocaleString("es-CL"));
+    linea(t, "IVA 19%", "$" + Number(doc.iva).toLocaleString("es-CL"));
+    var total = el("div", "t-fila t-total");
+    total.appendChild(el("span", null, "TOTAL"));
+    total.appendChild(el("span", "t-num", "$" + Number(doc.total).toLocaleString("es-CL")));
+    t.appendChild(total);
+
+    doc.pagos.forEach(function (p) {
+      var etiqueta = p.medio_display;
+      if (p.tipo_tarjeta) etiqueta += " (" + p.tipo_tarjeta + ")";
+      linea(t, etiqueta, "$" + Number(p.monto).toLocaleString("es-CL"), "t-gris");
+      if (p.codigo_autorizacion) {
+        t.appendChild(el("div", "t-gris", "  Autorización N°: " + p.codigo_autorizacion));
+      }
+      if (p.medio === "efectivo" && p.monto_entregado) {
+        linea(t, "  Entregado", "$" + Number(p.monto_entregado).toLocaleString("es-CL"), "t-gris");
+      }
+    });
+    if (Number(doc.vuelto) > 0) {
+      linea(t, "VUELTO", "$" + Number(doc.vuelto).toLocaleString("es-CL"), "t-gris");
+    }
+
+    t.appendChild(el("div", "t-sep"));
+    t.appendChild(el("div", "t-centro t-gris",
+      doc.tipo_documento === "boleta"
+        ? "Boleta electrónica · SII Chile"
+        : "Factura electrónica · SII Chile"));
+    t.appendChild(el("div", "t-centro t-gris", "¡Gracias por su compra!"));
+    return t;
+  }
+
+  function abrirTicket(doc) {
+    elTicket.textContent = "";
+    elTicket.appendChild(renderTicket(doc));
+    elModalTicket.showModal();
+  }
+
+  function nuevaVenta() {
+    if (elModalTicket.open) elModalTicket.close();
+    enfocarBuscador();
+  }
+
+  elBtnImprimir.addEventListener("click", function () { window.print(); });
+  elBtnNuevaVenta.addEventListener("click", nuevaVenta);
+
+  // ---------- historial del día ----------
+
+  function abrirHistorial() {
+    elHistorialLista.textContent = "";
+    elHistorialLista.appendChild(el("p", "pos-hist-vacio", "Cargando…"));
+    elModalHistorial.showModal();
+    fetch(URL_HISTORIAL, { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(respuestaJson)
+      .then(function (datos) {
+        elHistorialLista.textContent = "";
+        if (!datos.ventas.length) {
+          elHistorialLista.appendChild(el("p", "pos-hist-vacio",
+            "Aún no hay ventas registradas hoy."));
+          return;
+        }
+        datos.ventas.forEach(function (v) {
+          var item = el("button",
+            "pos-hist-item" + (v.estado === "anulada" ? " anulada" : ""));
+          item.type = "button";
+          item.appendChild(el("span", "pos-hist-folio", "#" + v.folio));
+          item.appendChild(el("span", "pos-hist-hora", v.hora));
+          item.appendChild(el("span", "pos-hist-doc",
+            v.tipo_documento_display + " · " + v.vendedor));
+          var estado = el("span", "pos-hist-estado " + v.estado,
+            v.estado === "anulada" ? "ANULADA" : "OK");
+          item.appendChild(estado);
+          item.appendChild(el("span", "pos-hist-total", dinero(v.total)));
+          item.addEventListener("click", function () {
+            if (v.estado === "anulada") {
+              toast("La venta #" + v.folio + " está anulada; no se puede reimprimir.", true);
+              return;
+            }
+            fetch(urlBoleta(v.folio), {
+              credentials: "same-origin",
+              headers: { Accept: "application/json" },
+            }).then(respuestaJson).then(function (doc) {
+              elModalHistorial.close();
+              abrirTicket(doc);
+            }).catch(function (e) { toast(e.message, true); });
+          });
+          elHistorialLista.appendChild(item);
+        });
+      })
+      .catch(function (e) {
+        elHistorialLista.textContent = "";
+        elHistorialLista.appendChild(el("p", "pos-hist-vacio", e.message));
+      });
+  }
+
+  elBtnHistorial.addEventListener("click", abrirHistorial);
+  document.getElementById("pos-hist-cerrar").addEventListener("click", function () {
+    elModalHistorial.close();
+    enfocarBuscador();
+  });
+
+  // ---------- confirmar cobro ----------
+
+  function confirmarCobro() {
+    var r = evaluarPagos();
+    if (!r.valido || cobrando) return;
+    cobrando = true; // evita doble envío
+    elConfirmar.disabled = true;
+    elModalError.hidden = true;
+
+    cola = cola.then(function () {
+      return fetch(URL_COBRAR, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": tokenCsrf() },
+        body: JSON.stringify({
+          items: itemsActuales(),
+          descuento_pct: descuentoPct,
+          documento: documentoActual(),
+          pagos: pagos.map(function (p) {
+            var pago = { medio: p.medio, monto: Number(p.monto) };
+            if (p.medio === "tarjeta") {
+              pago.tipo_tarjeta = p.tipo_tarjeta || "";
+              pago.codigo_autorizacion = p.codigo_autorizacion || "";
+            }
+            return pago;
+          }),
+        }),
+      })
+        .then(respuestaJson)
+        .then(function (doc) {
+          cobrando = false;
+          elModalCobro.close();
+          limpiarError();
+          descuentoPct = "0";
+          lineas = [];
+          seleccionado = null;
+          return calcularEnServidor([], "0").then(function (vacio) {
+            totales = vacio;
+            dibujar();
+            abrirTicket(doc);
+            document.dispatchEvent(new CustomEvent("pos:venta-finalizada", { detail: doc }));
+            toast("Venta #" + doc.folio + " emitida · " + dinero(doc.total));
+            // El modal del ticket ya devuelve el foco con "Nueva venta".
+          });
+        })
+        .catch(function (e) {
+          cobrando = false;
+          recalcularPagos();
+          elModalError.textContent = e.message;
+          elModalError.hidden = false;
+          if (e.fatal) elConfirmar.disabled = true;
+        });
+    });
+  }
+
+  // ---------- eventos globales ----------
+
+  elCobrar.addEventListener("click", function () { cola = cola.then(abrirCobro); });
+  elCancelarVenta.addEventListener("click", function () { cola = cola.then(cancelarVenta); });
+  elAgregarPago.addEventListener("click", function () {
+    var r = evaluarPagos();
+    pagos.push({ medio: "tarjeta", monto: r.pendiente > 0 ? String(r.pendiente) : "",
+                 tipo_tarjeta: "debito", codigo_autorizacion: "" });
     dibujarPagos(true);
     recalcularPagos();
   });
   document.getElementById("pos-modal-cancelar").addEventListener("click", cerrarCobro);
   elConfirmar.addEventListener("click", confirmarCobro);
-  elModal.addEventListener("close", function () { if (!cobrando) enfocarBuscador(); });
+  elModalCobro.addEventListener("close", function () { if (!cobrando) enfocarBuscador(); });
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "F2") {
+      ev.preventDefault();
+      enfocarBuscador();
+      elBuscador.select();
+    } else if (ev.key === "F4") {
+      ev.preventDefault();
+      cola = cola.then(abrirCobro);
+    } else if (ev.key === "Escape") {
+      // El <dialog> ya maneja Esc; aquí devolvemos el foco al buscador.
+      setTimeout(enfocarBuscador, 0);
+    }
+  });
 
   window.PosCarrito = {
     obtener: function () {
@@ -609,5 +1029,6 @@
   };
 
   dibujar();
+  recargarGrilla("");
   enfocarBuscador();
 })();

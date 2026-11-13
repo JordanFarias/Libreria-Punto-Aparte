@@ -50,6 +50,19 @@ def buscar_productos(termino):
     return list(activos.filter(nombre__icontains=termino)[:MAX_RESULTADOS]), False
 
 
+def listar_catalogo(categoria_id=None, limite=60):
+    """Listado para la grilla del POS: activos, por categoría (opcional).
+
+    Devuelve ``(productos, exacto=False)`` con la misma forma de
+    ``buscar_productos`` para que la vista los trate igual.
+    """
+    Producto = modelo_producto()
+    qs = Producto.objects.filter(activo=True)
+    if categoria_id:
+        qs = qs.filter(categoria_id=categoria_id)
+    return list(qs.order_by("nombre")[:limite]), False
+
+
 def _entero_positivo(valor):
     # bool es subclase de int; un float como 1.5 o "2" no son cantidades válidas.
     if isinstance(valor, bool) or not isinstance(valor, int):

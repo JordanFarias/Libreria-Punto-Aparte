@@ -9,6 +9,10 @@ class Venta(models.Model):
         COMPLETADA = "completada", "Completada"
         ANULADA = "anulada", "Anulada"
 
+    class TipoDocumento(models.TextChoices):
+        BOLETA = "boleta", "Boleta Electrónica"
+        FACTURA = "factura", "Factura Electrónica"
+
     creada = models.DateTimeField("fecha de creación", auto_now_add=True)
     vendedor = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="ventas"
@@ -25,6 +29,13 @@ class Venta(models.Model):
     estado = models.CharField(
         max_length=12, choices=Estado.choices, default=Estado.COMPLETADA
     )
+    tipo_documento = models.CharField(
+        max_length=10, choices=TipoDocumento.choices, default=TipoDocumento.BOLETA
+    )
+    rut_receptor = models.CharField(max_length=12, blank=True)
+    razon_social = models.CharField(max_length=200, blank=True)
+    giro = models.CharField(max_length=150, blank=True)
+    direccion_receptor = models.CharField(max_length=250, blank=True)
     motivo_anulacion = models.TextField(blank=True)
     fecha_anulacion = models.DateTimeField(null=True, blank=True)
     anulada_por = models.ForeignKey(
@@ -63,6 +74,17 @@ class Venta(models.Model):
                     & Q(anulada_por__isnull=False)
                 ),
                 name="venta_anulada_con_datos",
+            ),
+            models.CheckConstraint(
+                condition=Q(tipo_documento="boleta")
+                | (
+                    Q(tipo_documento="factura")
+                    & ~Q(rut_receptor="")
+                    & ~Q(razon_social="")
+                    & ~Q(giro="")
+                    & ~Q(direccion_receptor="")
+                ),
+                name="venta_factura_con_datos",
             ),
         ]
 
@@ -121,6 +143,11 @@ class Pago(models.Model):
         TARJETA = "tarjeta", "Tarjeta"
         TRANSFERENCIA = "transferencia", "Transferencia"
 
+    class TipoTarjeta(models.TextChoices):
+        DEBITO = "debito", "Débito"
+        CREDITO = "credito", "Crédito"
+        PREPAGO = "prepago", "Prepago"
+
     venta = models.ForeignKey(Venta, on_delete=models.PROTECT, related_name="pagos")
     medio = models.CharField(max_length=15, choices=Medio.choices)
     # Importe realmente aplicado a la venta (la suma de pagos = total).
@@ -130,6 +157,10 @@ class Pago(models.Model):
     monto_entregado = models.DecimalField(
         max_digits=12, decimal_places=0, null=True, blank=True
     )
+    tipo_tarjeta = models.CharField(
+        max_length=10, choices=TipoTarjeta.choices, blank=True
+    )
+    codigo_autorizacion = models.CharField(max_length=30, blank=True)
 
     class Meta:
         ordering = ["id"]
@@ -139,6 +170,10 @@ class Pago(models.Model):
                 condition=Q(monto_entregado__isnull=True)
                 | (Q(medio="efectivo") & Q(monto_entregado__gte=F("monto"))),
                 name="pago_entregado_solo_efectivo",
+            ),
+            models.CheckConstraint(
+                condition=Q(tipo_tarjeta="") | Q(medio="tarjeta"),
+                name="pago_tipo_tarjeta_solo_tarjeta",
             ),
         ]
 

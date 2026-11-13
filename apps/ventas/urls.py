@@ -13,7 +13,9 @@ urlpatterns = [
     path("api/productos/buscar/", views.api_buscar_producto, name="api_buscar_producto"),
     path("api/carrito/calcular/", views.api_calcular_carrito, name="api_calcular_carrito"),
     path("api/cobrar/", views.api_cobrar, name="api_cobrar"),
+    path("api/historial-hoy/", views.api_historial_hoy, name="api_historial_hoy"),
     path("historial/", views.historial, name="historial"),
+    path("<int:pk>/boleta/", views.api_boleta, name="api_boleta"),
     path("<int:pk>/", views.detalle, name="detalle"),
     path("<int:pk>/anular/", views.anular, name="anular"),
 ]

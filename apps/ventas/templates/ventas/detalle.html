@@ -62,7 +62,7 @@
   </div>
 
   {% if es_admin and not venta.esta_anulada %}
-    <form method="post" action="{% url 'ventas:anular' venta.pk %}" class="hv-anular"
+    <form method="post" action="{% url 'ventas:anular' venta.pk %}" class="hv-anular" autocomplete="off"
           onsubmit="return confirm('¿Anular la venta completa? Se repondrá el stock y no se puede deshacer.');">
       {% csrf_token %}
       <label for="motivo">Motivo de la anulación (obligatorio)</label>

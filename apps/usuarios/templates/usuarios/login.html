@@ -19,7 +19,7 @@
     <div class="aviso aviso-error" role="alert">Usuario o contraseña incorrectos.</div>
   {% endif %}
 
-  <form method="post" class="login-form" novalidate>
+  <form method="post" class="login-form" autocomplete="off" novalidate>
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ next }}">
     <div class="campo">

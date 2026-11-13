@@ -23,7 +23,7 @@ Uso:
       </button>
 
       {% if form_action %}
-        <form method="post" action="{{ form_action }}" style="margin: 0; display: inline;">
+        <form method="post" action="{{ form_action }}" autocomplete="off" style="margin: 0; display: inline;">
           {% csrf_token %}
           {% if form_extra %}{{ form_extra|safe }}{% endif %}
           <button type="submit" class="btn {{ btn_confirmar_clase|default:'btn-peligro' }} btn-chico">

@@ -21,11 +21,12 @@
 
 <!-- Barra de filtros -->
 <div class="tarjeta" style="margin-bottom: 1.5rem;">
-  <form method="get" class="barra-filtros">
+  <form method="get" class="barra-filtros" autocomplete="off">
     <div class="campo barra-filtros-buscar">
       <label for="filtro-q" class="campo-etiqueta">Búsqueda</label>
       <input id="filtro-q" type="text" name="q" value="{{ query }}"
-             placeholder="Buscar por usuario o nombre...">
+             placeholder="Buscar por usuario o nombre..."
+             autocomplete="off" autocorrect="off" spellcheck="false">
     </div>
 
     <div class="campo">
@@ -100,16 +101,15 @@
           <a href="{% url 'usuarios:gestion_editar' u.pk %}" class="btn btn-secundario btn-chico">Editar</a>
           <a href="{% url 'usuarios:gestion_reset_password' u.pk %}" class="btn btn-secundario btn-chico">Contraseña</a>
           <button type="button" class="btn {% if u.is_active %}btn-peligro{% else %}btn-primario{% endif %} btn-chico"
-                  data-abrir-modal="modal-toggle-{{ u.pk }}">
+                  data-abrir-modal="{{ u.datos_modal_toggle.modal_id }}">
             {% if u.is_active %}Desactivar{% else %}Activar{% endif %}
           </button>
+          <button type="button" class="btn btn-peligro btn-chico"
+                  data-abrir-modal="{{ u.datos_modal_eliminar.modal_id }}">Eliminar</button>
         </td>
       </tr>
-      {% if u.is_active %}
-        {% include "componentes/modal_confirmacion.html" with modal_id="modal-toggle-"|add:u.pk titulo="¿Confirmar desactivación?" mensaje="Esta persona no podrá iniciar sesión mientras su cuenta esté desactivada." form_action="/usuarios/gestion/"|add:u.pk|stringformat:"s"|add:"/toggle-activo/" btn_confirmar_texto="Sí, desactivar" btn_confirmar_clase="btn-peligro" %}
-      {% else %}
-        {% include "componentes/modal_confirmacion.html" with modal_id="modal-toggle-"|add:u.pk titulo="¿Confirmar activación?" mensaje="Esta persona volverá a tener acceso al sistema." form_action="/usuarios/gestion/"|add:u.pk|stringformat:"s"|add:"/toggle-activo/" btn_confirmar_texto="Sí, activar" btn_confirmar_clase="btn-primario" %}
-      {% endif %}
+      {% include "componentes/modal_confirmacion.html" with modal_id=u.datos_modal_toggle.modal_id titulo=u.datos_modal_toggle.titulo mensaje=u.datos_modal_toggle.mensaje form_action=u.datos_modal_toggle.form_action btn_confirmar_texto=u.datos_modal_toggle.btn_texto btn_confirmar_clase=u.datos_modal_toggle.btn_clase %}
+      {% include "componentes/modal_confirmacion.html" with modal_id=u.datos_modal_eliminar.modal_id titulo=u.datos_modal_eliminar.titulo mensaje=u.datos_modal_eliminar.mensaje form_action=u.datos_modal_eliminar.form_action btn_confirmar_texto=u.datos_modal_eliminar.btn_texto btn_confirmar_clase=u.datos_modal_eliminar.btn_clase %}
       {% empty %}
       <tr>
         <td colspan="6">

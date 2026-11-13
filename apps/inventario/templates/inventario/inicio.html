@@ -97,9 +97,10 @@
 <!-- Catálogo de consulta (Búsqueda de solo lectura) -->
 <h3 class="seccion-titulo">Consulta de Productos</h3>
 <div class="tarjeta" style="margin-bottom: 2rem;">
-  <form method="get" action="" class="barra-filtros">
+  <form method="get" action="" class="barra-filtros" autocomplete="off">
     <div class="campo" style="margin-bottom: 0; flex: 1; min-width: 240px;">
-      <input type="text" name="q" value="{{ query }}" placeholder="Buscar por nombre, SKU o código de barras..." autofocus>
+      <input type="text" name="q" value="{{ query }}" placeholder="Buscar por nombre, SKU o código de barras..."
+             autocomplete="off" autocorrect="off" spellcheck="false" autofocus>
     </div>
     <div style="display: flex; align-items: center; gap: 0.5rem;">
       <label style="display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.9rem; font-weight: 500;">

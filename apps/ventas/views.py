@@ -10,13 +10,15 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.inventario.models import Categoria
 from apps.usuarios.permisos import ADMIN, VENDEDOR, rol_requerido
 
 from . import integraciones
-from .carrito import buscar_productos, validar_items
+from .carrito import buscar_productos, listar_catalogo, validar_items
 from .excepciones import (
     CarritoInvalido,
     DescuentoInvalido,
+    DocumentoInvalido,
     MotivoObligatorio,
     PagoInvalido,
     ReglaPendiente,
@@ -29,6 +31,7 @@ from .pricing import calcular_totales, normalizar_porcentaje
 from .services import anular_venta, crear_venta, es_admin
 
 MENSAJE_DESCUENTO = "Solo un administrador puede aplicar descuentos"
+LIMITE_CATALOGO = 60
 
 
 def _dinero(valor):
@@ -44,6 +47,9 @@ def _producto_json(p):
         "nombre": p.nombre,
         "precio": _dinero(p.precio_venta),
         "stock": p.stock_actual,
+        "stock_minimo": p.stock_minimo,
+        "categoria_id": p.categoria_id,
+        "categoria": p.categoria.nombre if p.categoria_id else "",
     }
 
 
@@ -63,13 +69,47 @@ def _error(mensaje, status, **extra):
 
 @rol_requerido(ADMIN, VENDEDOR)
 def pos(request):
-    return render(request, "ventas/pos.html", {"puede_descontar": es_admin(request.user)})
+    categorias = Categoria.objects.filter(activo=True).order_by("nombre")
+    return render(
+        request,
+        "ventas/pos.html",
+        {
+            "puede_descontar": es_admin(request.user),
+            "categorias": categorias,
+        },
+    )
+
+
+def _filtrar_por_categoria(productos, categoria_id):
+    """Filtra la lista ya buscada por categoría (valida la entrada)."""
+    if not str(categoria_id).isdigit():
+        return productos, True
+    cid = int(categoria_id)
+    filtrados = [p for p in productos if p.categoria_id == cid]
+    return filtrados, bool(filtrados)
 
 
 @rol_requerido(ADMIN, VENDEDOR)
 @require_GET
 def api_buscar_producto(request):
-    productos, exacto = buscar_productos(request.GET.get("q", ""))
+    """Búsqueda para el POS: ``?q=...&categoria_id=...`` (ambos opcionales).
+
+    * Con ``q``: escáner (código de barras/SKU exacto) o búsqueda por nombre.
+    * Sin ``q``: catálogo para la grilla (opcionalmente de una categoría).
+    """
+    categoria_id = request.GET.get("categoria_id", "")
+    termino = request.GET.get("q", "").strip()
+
+    if termino:
+        productos, exacto = buscar_productos(termino)
+        if categoria_id:
+            productos, exacto = _filtrar_por_categoria(productos, categoria_id)
+    else:
+        productos, exacto = listar_catalogo(
+            categoria_id if str(categoria_id).isdigit() else None,
+            limite=LIMITE_CATALOGO,
+        )
+
     return JsonResponse(
         {"exacto": exacto, "resultados": [_producto_json(p) for p in productos]}
     )
@@ -121,6 +161,60 @@ def api_calcular_carrito(request):
     )
 
 
+def _documento_json(venta):
+    """Payload completo del documento emitido (boleta/factura 80mm).
+
+    Lo usan el cobro (respuesta inmediata) y la reimpresión desde el POS.
+    """
+    local = timezone.localtime(venta.creada)
+    return {
+        "venta_id": venta.pk,
+        "folio": venta.pk,
+        "fecha": local.strftime("%d-%m-%Y"),
+        "hora": local.strftime("%H:%M"),
+        "vendedor": (
+            venta.vendedor.get_full_name() or venta.vendedor.get_username()
+        ),
+        "tipo_documento": venta.tipo_documento,
+        "tipo_documento_display": venta.get_tipo_documento_display(),
+        "receptor": {
+            "rut": venta.rut_receptor,
+            "razon_social": venta.razon_social,
+            "giro": venta.giro,
+            "direccion": venta.direccion_receptor,
+        },
+        "items": [
+            {
+                "nombre": d.producto.nombre,
+                "sku": d.producto.sku,
+                "cantidad": d.cantidad,
+                "precio_unitario": _dinero(d.precio_unitario),
+                "subtotal": _dinero(d.subtotal),
+            }
+            for d in venta.detalles.all()
+        ],
+        # Precios con IVA incluido: neto = total - iva (cuadra exacto, en CLP).
+        "subtotal": _dinero(venta.subtotal),
+        "descuento": _dinero(venta.descuento),
+        "neto": _dinero(venta.total - venta.iva),
+        "iva": _dinero(venta.iva),
+        "total": _dinero(venta.total),
+        "pagos": [
+            {
+                "medio": p.medio,
+                "medio_display": p.get_medio_display(),
+                "tipo_tarjeta": p.tipo_tarjeta,
+                "codigo_autorizacion": p.codigo_autorizacion,
+                "monto": _dinero(p.monto),
+                "monto_entregado": _dinero(p.monto_entregado),
+            }
+            for p in venta.pagos.all()
+        ],
+        "vuelto": _dinero(venta.vuelto),
+        "estado": venta.estado,
+    }
+
+
 @rol_requerido(ADMIN, VENDEDOR)
 @require_POST
 def api_cobrar(request):
@@ -129,7 +223,10 @@ def api_cobrar(request):
     La vista solo traduce HTTP: las reglas de negocio viven en ``crear_venta``.
     El vendedor es siempre el usuario autenticado, nunca un dato del cliente.
     Cuerpo: ``{"items": [...], "pagos": [{"medio": "efectivo", "monto": 5000}],
-    "descuento_pct": "0"}``.
+    "descuento_pct": "0", "documento": {"tipo_documento": "boleta"|"factura",
+    "rut_receptor": ..., "razon_social": ..., "giro": ..., "direccion_receptor": ...}}``.
+
+    Devuelve el documento emitido completo para imprimir el ticket 80mm.
     """
     datos = _leer_json(request)
     if datos is None:
@@ -141,6 +238,7 @@ def api_cobrar(request):
             datos.get("items", []),
             datos.get("pagos", []),
             descuento_pct=datos.get("descuento_pct", 0),
+            documento=datos.get("documento"),
         )
     except StockInsuficiente as exc:
         return _error(str(exc), 409, producto_id=exc.producto_id)
@@ -148,26 +246,14 @@ def api_cobrar(request):
         return _error(str(exc), 403)
     except ReglaPendiente as exc:
         return _error(str(exc), 409)
+    except DocumentoInvalido as exc:
+        return _error(str(exc), 400)
     except (CarritoInvalido, DescuentoInvalido, PagoInvalido) as exc:
         return _error(str(exc), 400)
 
-    return JsonResponse(
-        {
-            "venta_id": venta.pk,
-            "subtotal": _dinero(venta.subtotal),
-            "descuento": _dinero(venta.descuento),
-            "iva": _dinero(venta.iva),
-            "total": _dinero(venta.total),
-            "vuelto": _dinero(venta.vuelto),
-            "pagos": [
-                {"medio": p.medio, "monto": _dinero(p.monto),
-                 "monto_entregado": _dinero(p.monto_entregado)}
-                for p in venta.pagos.all()
-            ],
-            "boleta_url": integraciones.url_boleta(venta),
-        },
-        status=201,
-    )
+    documento = _documento_json(venta)
+    documento["boleta_url"] = integraciones.url_boleta(venta)
+    return JsonResponse(documento, status=201)
 
 
 # ------------------------------------------------------------ Historial
@@ -179,6 +265,41 @@ def _ventas_visibles(usuario):
         return qs
     hoy = timezone.localdate()
     return qs.filter(vendedor=usuario, creada__date=hoy)
+
+
+@rol_requerido(ADMIN, VENDEDOR)
+@require_GET
+def api_historial_hoy(request):
+    """GET /ventas/api/historial-hoy/ — ventas del día para el modal del POS."""
+    qs = _ventas_visibles(request.user).filter(creada__date=timezone.localdate())
+    ventas = [
+        {
+            "id": v.pk,
+            "folio": v.pk,
+            "hora": timezone.localtime(v.creada).strftime("%H:%M"),
+            "tipo_documento": v.tipo_documento,
+            "tipo_documento_display": v.get_tipo_documento_display(),
+            "vendedor": v.vendedor.get_username(),
+            "total": _dinero(v.total),
+            "estado": v.estado,
+        }
+        for v in qs[:50]
+    ]
+    return JsonResponse({"fecha": str(timezone.localdate()), "ventas": ventas})
+
+
+@rol_requerido(ADMIN, VENDEDOR)
+@require_GET
+def api_boleta(request, pk):
+    """GET /ventas/<pk>/boleta/ — documento emitido para reimpresión 80mm."""
+    venta = get_object_or_404(
+        _ventas_visibles(request.user).prefetch_related(
+            Prefetch("detalles", queryset=DetalleVenta.objects.select_related("producto")),
+            "pagos",
+        ),
+        pk=pk,
+    )
+    return JsonResponse(_documento_json(venta))
 
 
 @rol_requerido(ADMIN, VENDEDOR)

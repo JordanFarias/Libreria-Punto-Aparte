@@ -69,8 +69,9 @@ def venta_factory(db):
     """Crea ventas directamente en la base (sin pasar por crear_venta)."""
     def _crear(vendedor, producto, cantidad=1, total=None, **extra):
         total = total if total is not None else producto.precio_venta * cantidad
+        extra.setdefault("iva", 0)
         venta = Venta.objects.create(
-            vendedor=vendedor, subtotal=total, descuento=0, iva=0, total=total, **extra
+            vendedor=vendedor, subtotal=total, descuento=0, total=total, **extra
         )
         DetalleVenta.objects.create(
             venta=venta, producto=producto, cantidad=cantidad,

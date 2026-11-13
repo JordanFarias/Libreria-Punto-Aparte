@@ -34,7 +34,7 @@
     </div>
   {% endif %}
 
-  <form method="post" class="formulario-cuerpo" enctype="multipart/form-data">
+  <form method="post" class="formulario-cuerpo" autocomplete="off" enctype="multipart/form-data">
     {% csrf_token %}
     <div class="formulario-grid">
       <div class="campo">

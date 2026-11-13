@@ -22,10 +22,11 @@
 </div>
 
 <div class="tarjeta inventario-filtros">
-  <form method="get" class="barra-filtros">
+  <form method="get" class="barra-filtros" autocomplete="off">
     <div class="campo barra-filtros-buscar">
       <label for="filtro-q" class="campo-etiqueta">Buscar</label>
-      <input id="filtro-q" type="search" name="q" value="{{ query }}" placeholder="Nombre, SKU o codigo de barras">
+      <input id="filtro-q" type="search" name="q" value="{{ query }}" placeholder="Nombre, SKU o codigo de barras"
+             autocomplete="off" autocorrect="off" spellcheck="false">
     </div>
     <div class="campo">
       <label for="filtro-categoria" class="campo-etiqueta">Categoria</label>

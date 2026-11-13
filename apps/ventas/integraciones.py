@@ -24,12 +24,18 @@ def notificar_venta_finalizada(total):
 
 
 def url_boleta(venta):
-    """URL de la boleta de la venta (la implementa Julio).
+    """URL de reimpresión del documento de la venta (POS → api_boleta).
 
-    PENDIENTE: la boleta no existe todavía en el repositorio. Mientras tanto
-    devuelve ``None`` y el POS no abre nada.
+    ``api_boleta`` devuelve el documento emitido en JSON para el ticket 80mm
+    del POS, así que sirve como boleta mientras el módulo de impresión del
+    equipo no exista.
     """
-    return None
+    try:
+        from django.urls import reverse
+
+        return reverse("ventas:api_boleta", args=[venta.pk])
+    except Exception:  # noqa: BLE001 - sin URL la venta sigue siendo válida
+        return None
 
 
 def registrar_auditoria(evento, usuario, datos):

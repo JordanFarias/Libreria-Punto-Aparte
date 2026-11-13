@@ -12,7 +12,7 @@
   <h1>Historial de ventas</h1>
 
   {% if es_admin %}
-    <form method="get" class="hv-filtros">
+    <form method="get" class="hv-filtros" autocomplete="off">
       <label>Desde <input type="date" name="desde" value="{{ filtros.desde|date:'Y-m-d' }}"></label>
       <label>Hasta <input type="date" name="hasta" value="{{ filtros.hasta|date:'Y-m-d' }}"></label>
       <label>Vendedor

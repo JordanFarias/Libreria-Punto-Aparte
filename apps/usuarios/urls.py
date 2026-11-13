@@ -22,6 +22,11 @@ urlpatterns = [
         name="gestion_toggle_activo",
     ),
     path(
+        "gestion/<int:pk>/eliminar/",
+        views.UsuarioEliminarVista.as_view(),
+        name="gestion_eliminar",
+    ),
+    path(
         "gestion/<int:pk>/reset-password/",
         views.UsuarioResetearPasswordVista.as_view(),
         name="gestion_reset_password",

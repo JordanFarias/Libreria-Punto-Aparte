@@ -23,7 +23,7 @@
     <div class="mensaje mensaje-error">{{ form.non_field_errors }}</div>
   {% endif %}
 
-  <form method="post" class="formulario-cuerpo"{% if archivos %} enctype="multipart/form-data"{% endif %}>
+  <form method="post" class="formulario-cuerpo" autocomplete="off"{% if archivos %} enctype="multipart/form-data"{% endif %}>
     {% csrf_token %}
     <div class="formulario-grid">
       {% for field in form %}

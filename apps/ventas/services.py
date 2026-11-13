@@ -17,6 +17,7 @@ from .excepciones import (
 )
 from .models import DetalleVenta, Pago, Venta
 from .pricing import calcular_totales, normalizar_porcentaje
+from .validacion import normalizar_documento
 
 ADMIN = "admin"
 MEDIOS = {m.value for m in Pago.Medio}
@@ -45,15 +46,20 @@ def _monto(valor):
 def resolver_pagos(pagos, total):
     """Valida los pagos recibidos y calcula lo aplicado y el vuelto.
 
-    Cada pago es ``{"medio": ..., "monto": ...}``. En efectivo, ``monto`` es el
-    dinero ENTREGADO por el cliente; en tarjeta y transferencia es lo cobrado.
+    Cada pago es ``{"medio": ..., "monto": ...}`` y, para el POS no
+    integrado, opcionalmente ``{"tipo_tarjeta": "debito"|"credito"|"prepago",
+    "codigo_autorizacion": "..."}`` (solo con medio ``tarjeta``: es lo que el
+    cajero copia del voucher del terminal externo). En efectivo, ``monto`` es
+    el dinero ENTREGADO por el cliente; en tarjeta y transferencia es lo
+    cobrado.
 
     * Tarjeta y transferencia no generan vuelto: en conjunto no pueden superar
       el total.
     * El efectivo cubre el resto; si entrega más de lo necesario, la diferencia
       es el vuelto. Varias líneas de efectivo se suman en un solo pago.
 
-    Devuelve una lista de ``(medio, monto_aplicado, monto_entregado | None)``.
+    Devuelve una lista de ``(medio, monto, monto_entregado | None,
+    tipo_tarjeta, codigo_autorizacion)``.
     """
     if not isinstance(pagos, list) or not pagos:
         raise PagoInvalido("Debes registrar al menos un pago")
@@ -67,12 +73,24 @@ def resolver_pagos(pagos, total):
         if medio not in MEDIOS:
             raise PagoInvalido("Medio de pago inválido")
         monto = _monto(pago.get("monto"))
+
+        tipo_tarjeta = pago.get("tipo_tarjeta") or ""
+        if tipo_tarjeta not in ("", *[t.value for t in Pago.TipoTarjeta]):
+            raise PagoInvalido("Tipo de tarjeta inválido")
+        if tipo_tarjeta and medio != Pago.Medio.TARJETA:
+            raise PagoInvalido("El tipo de tarjeta solo aplica a pagos con tarjeta")
+        codigo = str(pago.get("codigo_autorizacion") or "").strip()
+        if len(codigo) > 30:
+            raise PagoInvalido("El código de autorización es demasiado largo")
+        if codigo and medio == Pago.Medio.EFECTIVO:
+            raise PagoInvalido("El código de autorización solo aplica a pagos con tarjeta")
+
         if medio == Pago.Medio.EFECTIVO:
             efectivo += monto
         else:
-            otros.append((medio, monto))
+            otros.append((medio, monto, tipo_tarjeta, codigo))
 
-    suma_otros = sum((m for _, m in otros), Decimal("0"))
+    suma_otros = sum((m for _, m, _, _ in otros), Decimal("0"))
     if suma_otros > total:
         raise PagoInvalido("Los pagos con tarjeta o transferencia superan el total")
     pendiente = total - suma_otros
@@ -80,15 +98,21 @@ def resolver_pagos(pagos, total):
     if efectivo == 0:
         if suma_otros != total:
             raise PagoInvalido("Pago insuficiente")
-        return [(medio, monto, None) for medio, monto in otros]
+        return [
+            (medio, monto, None, tipo, codigo)
+            for medio, monto, tipo, codigo in otros
+        ]
 
     if pendiente == 0:
         raise PagoInvalido("El pago en efectivo no es necesario")
     if efectivo < pendiente:
         raise PagoInvalido("Pago insuficiente")
 
-    resultado = [(medio, monto, None) for medio, monto in otros]
-    resultado.append((Pago.Medio.EFECTIVO, pendiente, efectivo))
+    resultado = [
+        (medio, monto, None, tipo, codigo)
+        for medio, monto, tipo, codigo in otros
+    ]
+    resultado.append((Pago.Medio.EFECTIVO, pendiente, efectivo, "", ""))
     return resultado
 
 
@@ -114,13 +138,14 @@ def _reponer_stock(cantidades):
         )
 
 
-def crear_venta(usuario, items, pagos, descuento_pct=0):
+def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None):
     """Registra una venta completa de forma atómica.
 
-    1. Valida la forma del carrito y el porcentaje de descuento.
+    1. Valida la forma del carrito, el porcentaje de descuento y el documento
+       (boleta por defecto; factura exige RUT módulo 11 + datos del receptor).
     2. Bloquea los productos con ``select_for_update()`` ordenados por ID
        (evita deadlocks) y vuelve a validar existencia, estado y stock.
-    3. Calcula totales y valida pagos.
+    3. Calcula totales y valida pagos (con datos del terminal no integrado).
     4. Crea Venta, DetalleVenta y Pago, y descuenta el stock.
     Cualquier error revierte todo. La notificación a la pantalla se ejecuta
     solo después del commit.
@@ -132,6 +157,8 @@ def crear_venta(usuario, items, pagos, descuento_pct=0):
     pct = normalizar_porcentaje(descuento_pct)
     if pct > 0 and not es_admin(usuario):
         raise SinPermiso("Solo un administrador puede aplicar descuentos")
+
+    documento = normalizar_documento(documento)
 
     with transaction.atomic():
         Producto = modelo_producto()
@@ -155,6 +182,11 @@ def crear_venta(usuario, items, pagos, descuento_pct=0):
             descuento=totales.descuento,
             iva=totales.iva,
             total=totales.total,
+            tipo_documento=documento["tipo_documento"],
+            rut_receptor=documento["rut_receptor"],
+            razon_social=documento["razon_social"],
+            giro=documento["giro"],
+            direccion_receptor=documento["direccion_receptor"],
         )
         DetalleVenta.objects.bulk_create(
             [
@@ -170,8 +202,15 @@ def crear_venta(usuario, items, pagos, descuento_pct=0):
         )
         Pago.objects.bulk_create(
             [
-                Pago(venta=venta, medio=medio, monto=monto, monto_entregado=entregado)
-                for medio, monto, entregado in pagos_resueltos
+                Pago(
+                    venta=venta,
+                    medio=medio,
+                    monto=monto,
+                    monto_entregado=entregado,
+                    tipo_tarjeta=tipo_tarjeta,
+                    codigo_autorizacion=codigo,
+                )
+                for medio, monto, entregado, tipo_tarjeta, codigo in pagos_resueltos
             ]
         )
         _descontar_stock(cantidades)

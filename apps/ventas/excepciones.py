@@ -41,3 +41,7 @@ class VentaYaAnulada(ErrorDeVentas):
 
 class MotivoObligatorio(ErrorDeVentas):
     """La anulación exige un motivo."""
+
+
+class DocumentoInvalido(ErrorDeVentas):
+    """Boleta/Factura mal formada: tipo desconocido o receptor inválido."""

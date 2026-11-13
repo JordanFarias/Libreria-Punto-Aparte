@@ -23,8 +23,15 @@ def test_cobro_exitoso(reglas_iva, cliente_vendedor, vendedor, crear_producto):
                [{"medio": "efectivo", "monto": 25000}])
     d = r.json()
     assert r.status_code == 201
-    assert (d["total"], d["vuelto"], d["boleta_url"]) == ("20000", "5000", None)
-    assert d["pagos"] == [{"medio": "efectivo", "monto": "20000", "monto_entregado": "25000"}]
+    assert (d["total"], d["vuelto"]) == ("20000", "5000")
+    assert (d["neto"], d["iva"]) == ("16807", "3193")     # neto + iva == total
+    assert (d["subtotal"], d["descuento"]) == ("20000", "0")
+    assert d["tipo_documento"] == "boleta" and d["receptor"]["rut"] == ""
+    assert d["items"][0]["nombre"] == "Cien años de soledad"
+    pago = d["pagos"][0]
+    assert (pago["medio"], pago["monto"], pago["monto_entregado"]) == (
+        "efectivo", "20000", "25000")
+    assert pago["tipo_tarjeta"] == "" and pago["codigo_autorizacion"] == ""
     venta = Venta.objects.get(pk=d["venta_id"])
     assert venta.vendedor == vendedor
     assert Producto.objects.get(pk=p.pk).stock_actual == 3
@@ -109,3 +116,71 @@ def test_iva_pendiente_409(monkeypatch, cliente_vendedor, crear_producto):
 def test_json_roto_400(cliente_vendedor):
     r = cliente_vendedor.post(reverse(URL), data="{no", content_type="application/json")
     assert r.status_code == 400
+
+
+# ------------------------------------------------------- boleta vs factura
+
+def test_cobro_factura_valida(reglas_iva, cliente_vendedor, crear_producto):
+    p = crear_producto(precio=11900, stock=5)
+    r = cobrar(cliente_vendedor, [{"producto_id": p.pk, "cantidad": 1}],
+               [{"medio": "efectivo", "monto": 11900}],
+               documento={"tipo_documento": "factura", "rut_receptor": "12.345.678-5",
+                          "razon_social": "Comercial Libros Ltda.", "giro": "Venta de libros",
+                          "direccion_receptor": "Av. Providencia 123, Santiago"})
+    d = r.json()
+    assert r.status_code == 201 and d["tipo_documento"] == "factura"
+    assert d["receptor"] == {
+        "rut": "12345678-5", "razon_social": "Comercial Libros Ltda.",
+        "giro": "Venta de libros", "direccion": "Av. Providencia 123, Santiago",
+    }
+    venta = Venta.objects.get(pk=d["venta_id"])
+    assert venta.rut_receptor == "12345678-5" and venta.giro == "Venta de libros"
+
+
+@pytest.mark.parametrize("documento,fragmento", [
+    ({"tipo_documento": "factura", "rut_receptor": "12345678-0",
+      "razon_social": "X", "giro": "X", "direccion_receptor": "X"},
+     "RUT"),
+    ({"tipo_documento": "factura", "rut_receptor": "12.345.678-5"},
+     "razón social"),
+    ({"tipo_documento": "tipofantasma", "rut_receptor": "1-9"}, "Tipo de documento"),
+])
+def test_cobro_factura_invalida_400(reglas_iva, cliente_vendedor, crear_producto, documento, fragmento):
+    p = crear_producto(stock=5)
+    r = cobrar(cliente_vendedor, [{"producto_id": p.pk, "cantidad": 1}],
+               [{"medio": "efectivo", "monto": 10000}], documento=documento)
+    assert r.status_code == 400 and fragmento in r.json()["error"]
+    assert Venta.objects.count() == 0
+
+
+def test_boleta_por_defecto_sin_documento(reglas_iva, cliente_vendedor, crear_producto):
+    p = crear_producto(stock=5)
+    r = cobrar(cliente_vendedor, [{"producto_id": p.pk, "cantidad": 1}],
+               [{"medio": "efectivo", "monto": 10000}], documento=None)
+    assert r.json()["tipo_documento"] == "boleta"
+
+
+# ------------------------------------------ terminal externo (tipo tarjeta)
+
+def test_pago_tarjeta_con_tipo_y_autorizacion(reglas_iva, cliente_vendedor, crear_producto):
+    p = crear_producto(stock=5)
+    r = cobrar(cliente_vendedor, [{"producto_id": p.pk, "cantidad": 1}],
+               [{"medio": "tarjeta", "monto": 10000, "tipo_tarjeta": "debito",
+                 "codigo_autorizacion": "005432"}])
+    d = r.json()
+    assert r.status_code == 201
+    pago = Venta.objects.get(pk=d["venta_id"]).pagos.get()
+    assert (pago.medio, pago.tipo_tarjeta, pago.codigo_autorizacion) == (
+        "tarjeta", "debito", "005432")
+    assert d["pagos"][0]["codigo_autorizacion"] == "005432"
+
+
+@pytest.mark.parametrize("pago", [
+    {"medio": "efectivo", "monto": 10000, "tipo_tarjeta": "debito"},
+    {"medio": "efectivo", "monto": 10000, "codigo_autorizacion": "123"},
+    {"medio": "tarjeta", "monto": 10000, "tipo_tarjeta": "hipotecario"},
+])
+def test_pago_datos_terminal_invalidos_400(reglas_iva, cliente_vendedor, crear_producto, pago):
+    p = crear_producto(stock=5)
+    r = cobrar(cliente_vendedor, [{"producto_id": p.pk, "cantidad": 1}], [pago])
+    assert r.status_code == 400 and Venta.objects.count() == 0

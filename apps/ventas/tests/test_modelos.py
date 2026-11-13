@@ -65,3 +65,27 @@ def test_historial_protegido_contra_borrados(vendedor, crear_producto, venta_fac
         v.delete()          # la venta con detalles tampoco
     with pytest.raises(ProtectedError):
         vendedor.delete()
+
+
+# --------------------------------------------------- restricciones nuevas
+
+def test_factura_exige_datos_del_receptor(vendedor):
+    datos_base = dict(vendedor=vendedor, subtotal=100, iva=19, total=119)
+    Venta.objects.create(tipo_documento="boleta", **datos_base)  # ok
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Venta.objects.create(tipo_documento="factura", **datos_base)
+    Venta.objects.create(
+        tipo_documento="factura", rut_receptor="12345678-5",
+        razon_social="Libros Ltda.", giro="Venta de libros",
+        direccion_receptor="Providencia 123", **datos_base,
+    )  # completa sí se guarda
+
+
+def test_tipo_tarjeta_solo_con_medio_tarjeta(vendedor, crear_producto, venta_factory):
+    v = venta_factory(vendedor, crear_producto())
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Pago.objects.create(venta=v, medio="efectivo", monto=100, tipo_tarjeta="debito")
+    Pago.objects.create(
+        venta=v, medio="tarjeta", monto=100,
+        tipo_tarjeta="credito", codigo_autorizacion="0099",
+    )  # con tarjeta sí se guarda

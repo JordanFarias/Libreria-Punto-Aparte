@@ -3,6 +3,8 @@
 
 {% block titulo %}Punto de venta · Punto Aparte{% endblock %}
 
+{% block body_class %}{% if user.es_admin %}layout-admin {% endif %}pos-page{% endblock %}
+
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'css/pos.css' %}">
 {% endblock %}
@@ -11,56 +13,106 @@
 <section id="pos" class="pos"
          data-url-buscar="{% url 'ventas:api_buscar_producto' %}"
          data-url-calcular="{% url 'ventas:api_calcular_carrito' %}"
-         data-url-cobrar="{% url 'ventas:api_cobrar' %}">
+         data-url-cobrar="{% url 'ventas:api_cobrar' %}"
+         data-url-historial="{% url 'ventas:api_historial_hoy' %}"
+         data-url-boleta="{% url 'ventas:api_boleta' pk=0 %}">
   {% csrf_token %}
 
-  <div class="pos-principal">
-    <div class="pos-buscador">
-      <label for="pos-buscador" class="pos-etiqueta">Producto</label>
-      <input id="pos-buscador" type="text" autocomplete="off" autofocus
-             placeholder="Escanea el código de barras o escribe el nombre y presiona Enter">
-      <ul id="pos-sugerencias" class="pos-sugerencias" role="listbox" hidden></ul>
-    </div>
+  {# ================= PANEL IZQUIERDO (65%): búsqueda + grilla ================= #}
+  <div class="pos-izquierda">
+    <header class="pos-barra">
+      <div class="pos-buscador">
+        <input id="pos-buscador" type="text" autocomplete="off" autofocus
+               placeholder="Escanea el ISBN / código de barras o busca por título o autor  ·  F2">
+        <ul id="pos-sugerencias" class="pos-sugerencias" role="listbox" hidden></ul>
+      </div>
+      <div id="pos-categorias" class="pos-categorias" aria-label="Filtro por categoría">
+        <button type="button" class="pos-cat activa" data-categoria="">Todos</button>
+        {% for c in categorias %}
+          <button type="button" class="pos-cat" data-categoria="{{ c.pk }}">{{ c.nombre }}</button>
+        {% endfor %}
+      </div>
+      <button type="button" id="pos-btn-historial" class="pos-btn-sec">
+        Historial del día
+      </button>
+    </header>
 
     <div id="pos-error" class="pos-error" role="alert" hidden></div>
 
-    <table class="pos-tabla">
-      <thead>
-        <tr>
-          <th>Producto</th>
-          <th class="pos-num">Precio</th>
-          <th class="pos-num">Cant. (F2)</th>
-          <th class="pos-num">Subtotal</th>
-          <th><span class="pos-solo-lector">Quitar</span></th>
-        </tr>
-      </thead>
-      <tbody id="pos-carrito">
-        <tr class="pos-vacio"><td colspan="5">El carrito está vacío.</td></tr>
-      </tbody>
-    </table>
+    <div id="pos-grilla" class="pos-grilla" aria-label="Productos">
+      <p class="pos-grilla-vacio">Escanea un código de barras o busca un producto.</p>
+    </div>
   </div>
 
-  <aside class="pos-resumen" aria-label="Resumen de la venta">
-    <dl>
-      <dt>Subtotal</dt><dd id="pos-subtotal">$0</dd>
-      <dt>
-        <label for="pos-descuento-pct">Descuento (%)</label>
-        <input id="pos-descuento-pct" type="number" min="0" max="100" step="0.01" value="0" inputmode="decimal"{% if not puede_descontar %} disabled title="Solo un administrador puede aplicar descuentos"{% endif %}>
-      </dt>
-      <dd id="pos-descuento">$0</dd>
-      <dt>IVA</dt><dd id="pos-iva">$0</dd>
-      <dt class="pos-total-et">Total</dt><dd id="pos-total" class="pos-total">$0</dd>
-    </dl>
-    <p id="pos-aviso-iva" class="pos-aviso" hidden>
-      La regla de IVA aún no está definida; el total no se puede calcular.
-    </p>
-    <button id="pos-cobrar" type="button" class="pos-btn-cobrar" disabled>Cobrar (F4)</button>
-    <p class="pos-aviso">Atajos: Enter agrega · F2 cambia la cantidad · Supr quita la línea · F4 cobra.</p>
-    <p class="pos-aviso"><a href="{% url 'ventas:historial' %}">Historial de ventas</a></p>
+  {# ================= PANEL DERECHO (35%): carrito / ticket ================= #}
+  <aside class="pos-derecha" aria-label="Carrito de la venta">
+    <header class="pos-carrito-cab">
+      <h2>Carrito</h2>
+      <span id="pos-carrito-n" class="pos-chip">0 ítems</span>
+    </header>
+
+    <div id="pos-carrito" class="pos-carrito">
+      <p class="pos-carrito-vacio">Sin productos. Escanea o busca para agregar.</p>
+    </div>
+
+    <footer class="pos-pie">
+      <dl class="pos-totales">
+        <dt>Neto</dt><dd id="pos-neto">$0</dd>
+        <dt>IVA (19%)</dt><dd id="pos-iva">$0</dd>
+      </dl>
+      <div class="pos-total-caja">
+        <span class="pos-total-et">Total</span>
+        <strong id="pos-total" class="pos-total">$0</strong>
+      </div>
+      <p class="pos-aviso" id="pos-aviso-iva" hidden>
+        La regla de IVA aún no está definida; el total no se puede calcular.
+      </p>
+      <label class="pos-descuento"{% if not puede_descontar %} title="Solo un administrador puede aplicar descuentos"{% endif %}>
+        Descuento (%)
+        <input id="pos-descuento-pct" type="number" min="0" max="100" step="0.01" value="0"
+               inputmode="decimal"{% if not puede_descontar %} disabled{% endif %}>
+      </label>
+      <div class="pos-pie-botones">
+        <button id="pos-cobrar" type="button" class="pos-btn-cobrar" disabled>[F4] COBRAR</button>
+        <button id="pos-cancelar-venta" type="button" class="pos-btn-peligro" disabled>Cancelar venta</button>
+      </div>
+      <p class="pos-aviso">
+        Atajos: <strong>F2</strong> buscador · <strong>Enter</strong> agrega ISBN exacto ·
+        <strong>F4</strong> cobrar · <strong>Esc</strong> cerrar ·
+        <a href="{% url 'ventas:historial' %}">Historial completo</a>
+      </p>
+    </footer>
   </aside>
 
-  <dialog id="pos-modal" class="pos-modal" aria-labelledby="pos-modal-titulo">
+  {# ============================ MODAL DE COBRO ============================ #}
+  <dialog id="pos-modal-cobro" class="pos-modal" aria-labelledby="pos-modal-titulo">
     <h2 id="pos-modal-titulo">Cobrar venta</h2>
+
+    <fieldset class="pos-doc">
+      <legend>Tipo de documento</legend>
+      <label class="pos-doc-opcion">
+        <input type="radio" name="pos-tipo-doc" value="boleta" checked> Boleta Electrónica
+      </label>
+      <label class="pos-doc-opcion">
+        <input type="radio" name="pos-tipo-doc" value="factura"> Factura Electrónica
+      </label>
+      <div id="pos-factura-campos" class="pos-factura-campos" hidden>
+        <label>RUT <span id="pos-rut-estado" class="pos-rut-estado" hidden></span>
+          <input id="pos-factura-rut" type="text" autocomplete="off"
+                 placeholder="76.123.456-K">
+        </label>
+        <label>Razón social
+          <input id="pos-factura-razon" type="text" autocomplete="off">
+        </label>
+        <label>Giro
+          <input id="pos-factura-giro" type="text" autocomplete="off">
+        </label>
+        <label>Dirección
+          <input id="pos-factura-direccion" type="text" autocomplete="off">
+        </label>
+      </div>
+    </fieldset>
+
     <p class="pos-modal-total">Total: <strong id="pos-modal-total">$0</strong></p>
 
     <div id="pos-pagos"></div>
@@ -79,6 +131,27 @@
       <button type="button" id="pos-modal-confirmar" class="pos-btn-cobrar" disabled>Confirmar cobro</button>
     </div>
   </dialog>
+
+  {# =================== MODAL HISTORIAL DEL DÍA =================== #}
+  <dialog id="pos-modal-historial" class="pos-modal" aria-labelledby="pos-hist-titulo">
+    <h2 id="pos-hist-titulo">Ventas de hoy</h2>
+    <div id="pos-historial-lista" class="pos-historial-lista"></div>
+    <div class="pos-modal-acciones">
+      <button type="button" id="pos-hist-cerrar" class="pos-btn-sec">Cerrar (Esc)</button>
+    </div>
+  </dialog>
+
+  {# =================== MODAL TICKET TÉRMICO 80MM =================== #}
+  <dialog id="pos-modal-ticket" class="pos-modal pos-modal-ticket" aria-labelledby="pos-ticket-titulo">
+    <h2 id="pos-ticket-titulo" class="pos-solo-lector">Documento emitido</h2>
+    <div id="pos-ticket" class="ticket"></div>
+    <div class="pos-modal-acciones pos-acciones-ticket">
+      <button type="button" id="pos-ticket-imprimir" class="pos-btn-sec">🖨 Imprimir</button>
+      <button type="button" id="pos-ticket-nueva" class="pos-btn-cobrar">Nueva venta (Esc)</button>
+    </div>
+  </dialog>
+
+  <div id="pos-toast" class="pos-toast" role="status" hidden></div>
 </section>
 {% endblock %}
 
