@@ -61,7 +61,7 @@
 
 <h3 class="seccion-titulo">Accesos rápidos</h3>
 <div class="accesos">
-  <a class="acceso" href="{% url 'ventas:pos' %}">{% include "componentes/icono.html" with nombre="caja" %} Nueva Venta</a>
+  <a class="acceso" href="{% url 'ventas:pos' %}">{% include "componentes/icono.html" with nombre="caja" %} Comenzar a vender</a>
   <a class="acceso" href="{% url 'ventas:historial' %}?hoy=1">{% include "componentes/icono.html" with nombre="dinero" %} Historial de Ventas del Día</a>
   <a class="acceso" href="{% url 'ventas:historial' %}?tipo=boleta">{% include "componentes/icono.html" with nombre="boleta" %} Boletas y Facturas</a>
   <a class="acceso" href="{% url 'inventario:inicio' %}">{% include "componentes/icono.html" with nombre="inventario" %} Gestionar inventario</a>

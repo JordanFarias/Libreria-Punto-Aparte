@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block titulo %}Punto de venta · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Punto de Venta{% endblock %}
 
 {% block body_class %}{% if user.es_admin %}layout-admin {% endif %}pos-page{% endblock %}
 
@@ -34,6 +35,10 @@
         {% endfor %}
       </div>
       <div class="pos-barra-acciones">
+        <a href="{% url 'pantalla:cliente' %}" target="_blank" rel="noopener" class="pos-btn-sec"
+           title="Abrir la pantalla del cliente en una ventana nueva para el segundo monitor">
+          📺 Abrir Pantalla Cliente
+        </a>
         <button type="button" id="pos-btn-espera" class="pos-btn-espera" hidden
                 title="Recuperar una venta en espera">
           Ventas en espera <span id="pos-espera-n" class="pos-chip-espera">0</span>
@@ -86,6 +91,7 @@
       </p>
 
       <div class="pos-descuento-fila">
+        <input type="hidden" id="pos-descuento-pct" {% if not puede_descontar %}disabled{% endif %}>
         <button type="button" id="pos-btn-descuento" class="pos-btn-descuento"
                 {% if not puede_descontar %}disabled title="Solo un administrador puede aplicar descuentos"{% endif %}>
           + Añadir descuento
@@ -116,35 +122,67 @@
   <dialog id="pos-modal-cobro" class="pos-modal" aria-labelledby="pos-modal-titulo">
     <h2 id="pos-modal-titulo">Cobrar venta</h2>
 
+    <div class="pos-modal-total-banner">
+      <span class="pos-modal-total-sub">Total a cobrar:</span>
+      <strong id="pos-modal-total" class="pos-modal-total-destacado">$0</strong>
+    </div>
+
+    <!-- Selección rápida del Medio de Pago principal -->
+    <div class="pos-medios-seleccion" aria-label="Medios de pago rápidos">
+      <label class="pos-medio-tab" id="pos-tab-efectivo">
+        <input type="radio" name="pos-medio-principal" value="efectivo" checked>
+        <span class="pos-medio-tab-cuerpo">
+          <span class="pos-medio-tab-icono">💵</span>
+          <span class="pos-medio-tab-texto">Efectivo</span>
+        </span>
+      </label>
+      <label class="pos-medio-tab" id="pos-tab-tarjeta">
+        <input type="radio" name="pos-medio-principal" value="tarjeta">
+        <span class="pos-medio-tab-cuerpo">
+          <span class="pos-medio-tab-icono">💳</span>
+          <span class="pos-medio-tab-texto">Tarjeta Débito/Crédito</span>
+        </span>
+      </label>
+      <label class="pos-medio-tab" id="pos-tab-transferencia">
+        <input type="radio" name="pos-medio-principal" value="transferencia">
+        <span class="pos-medio-tab-cuerpo">
+          <span class="pos-medio-tab-icono">📱</span>
+          <span class="pos-medio-tab-texto">Transferencia</span>
+        </span>
+      </label>
+    </div>
+
+    <div id="pos-pagos"></div>
+    <div class="pos-pagos-mas-fila">
+      <button type="button" id="pos-agregar-pago" class="pos-btn-sec">+ Agregar otro medio de pago (pago mixto)</button>
+    </div>
+
     <fieldset class="pos-doc">
-      <legend>Tipo de documento</legend>
-      <label class="pos-doc-opcion">
-        <input type="radio" name="pos-tipo-doc" value="boleta" checked> Boleta Electrónica
-      </label>
-      <label class="pos-doc-opcion">
-        <input type="radio" name="pos-tipo-doc" value="factura"> Factura Electrónica (SII)
-      </label>
-      <div id="pos-factura-campos" class="pos-factura-campos" hidden>
-        <label>RUT <span id="pos-rut-estado" class="pos-rut-estado" hidden></span>
+      <legend>Comprobante tributario</legend>
+      <div class="pos-doc-opciones">
+        <label class="pos-doc-opcion">
+          <input type="radio" name="pos-tipo-doc" value="boleta" checked> Boleta Electrónica
+        </label>
+        <label class="pos-doc-opcion">
+          <input type="radio" name="pos-tipo-doc" value="factura"> Factura Electrónica (SII)
+        </label>
+      </div>
+      <div id="pos-factura-campos" class="pos-factura-campos" style="display: none;">
+        <label>RUT receptor * <span id="pos-rut-estado" class="pos-rut-estado" hidden></span>
           <input id="pos-factura-rut" type="text" autocomplete="off"
                  placeholder="76.123.456-K">
         </label>
-        <label>Razón social
-          <input id="pos-factura-razon" type="text" autocomplete="off">
+        <label>Razón social *
+          <input id="pos-factura-razon" type="text" autocomplete="off" placeholder="Ej: Distribuidora SpA">
         </label>
-        <label>Giro
-          <input id="pos-factura-giro" type="text" autocomplete="off">
+        <label>Giro *
+          <input id="pos-factura-giro" type="text" autocomplete="off" placeholder="Ej: Venta de libros y papelería">
         </label>
-        <label>Dirección
-          <input id="pos-factura-direccion" type="text" autocomplete="off">
+        <label>Dirección comercial *
+          <input id="pos-factura-direccion" type="text" autocomplete="off" placeholder="Ej: Providencia 1234">
         </label>
       </div>
     </fieldset>
-
-    <p class="pos-modal-total">Total: <strong id="pos-modal-total">$0</strong></p>
-
-    <div id="pos-pagos"></div>
-    <button type="button" id="pos-agregar-pago" class="pos-btn-sec">+ Agregar medio de pago</button>
 
     <dl class="pos-modal-resumen">
       <dt>Pagado</dt><dd id="pos-pagado">$0</dd>
@@ -194,6 +232,18 @@
     </div>
   </dialog>
 
+  {# =================== MODAL CONFIRMAR CANCELAR =================== #}
+  <dialog id="pos-modal-cancelar-conf" class="pos-modal pos-modal-chico" aria-labelledby="pos-canc-titulo">
+    <h2 id="pos-canc-titulo">¿Cancelar venta actual?</h2>
+    <p id="pos-cancelar-conf-txt" class="pos-modal-sub">
+      Se eliminarán todos los productos agregados al ticket y el carrito quedará vacío.
+    </p>
+    <div class="pos-modal-acciones">
+      <button type="button" id="pos-canc-no" class="pos-btn-sec">Volver al ticket (Esc)</button>
+      <button type="button" id="pos-canc-si" class="pos-btn-peligro">Sí, cancelar venta</button>
+    </div>
+  </dialog>
+
   {# =================== MODAL HISTORIAL DEL DÍA =================== #}
   <dialog id="pos-modal-historial" class="pos-modal" aria-labelledby="pos-hist-titulo">
     <h2 id="pos-hist-titulo">Ventas de hoy</h2>
@@ -208,8 +258,8 @@
     <h2 id="pos-ticket-titulo" class="pos-solo-lector">Documento emitido</h2>
     <div id="pos-ticket" class="ticket"></div>
     <div class="pos-modal-acciones pos-acciones-ticket">
-      <button type="button" id="pos-ticket-imprimir" class="pos-btn-sec">🖨 Imprimir</button>
-      <button type="button" id="pos-ticket-nueva" class="pos-btn-cobrar">Nueva venta (Esc)</button>
+      <button type="button" id="pos-ticket-imprimir" class="pos-btn-sec">🖨 Imprimir Boleta/Factura</button>
+      <button type="button" id="pos-ticket-nueva" class="pos-btn-cobrar">Cerrar / Nueva Venta (No imprimir)</button>
     </div>
   </dialog>
 

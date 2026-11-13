@@ -6,7 +6,9 @@
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background: var(--azul);
+  background: #F1F5F9;
+  color: #1E293B;
+  font-family: var(--fuente);
 }
 
 .pantalla {
@@ -14,10 +16,8 @@
   inset: 0;
   display: grid;
   place-items: center;
-  color: #fff;
-  background:
-    radial-gradient(circle at 88% 10%, rgba(211, 47, 47, 0.95) 0 7vw, transparent 7.1vw),
-    var(--azul);
+  color: #1E293B;
+  background: #F1F5F9;
 }
 
 .pantalla-estado {
@@ -75,40 +75,13 @@
    VENTA ACTIVA: 60% ticket (izquierda) · 40% total (derecha)
    ========================================================== */
 .pantalla-venta {
-  padding: clamp(1rem, 2.5vh, 2rem) clamp(1.5rem, 3vw, 3rem);
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: clamp(1rem, 2vh, 1.8rem);
   display: flex;
   flex-direction: column;
-  gap: clamp(0.8rem, 2vh, 1.6rem);
-}
-
-.pv-cabecera {
-  display: flex;
-  align-items: center;
-  gap: clamp(0.8rem, 2vw, 1.6rem);
-  border-bottom: 3px solid rgba(255, 255, 255, 0.28);
-  padding-bottom: clamp(0.6rem, 1.5vh, 1.1rem);
-}
-
-.pv-logo {
-  width: clamp(3.5rem, 7vw, 6.5rem);
-  height: auto;
-  background: #fff;
-  border-radius: 14px;
-  padding: 0.45rem;
-}
-
-.pv-titulo {
-  margin: 0;
-  font-size: clamp(1.6rem, 3vw, 2.8rem);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-
-.pv-estado-texto {
-  margin: 0.15rem 0 0;
-  font-size: clamp(1rem, 1.8vw, 1.6rem);
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.78);
+  gap: 1rem;
 }
 
 .pv-cuerpo {
@@ -116,42 +89,91 @@
   min-height: 0;
   display: grid;
   grid-template-columns: 60% 40%;
-  gap: clamp(1rem, 2vw, 2.5rem);
+  gap: 1.5rem;
 }
 
-/* --- Izquierda: lista de libros escaneados --- */
+/* --- Recuadro Izquierdo (60%): encabezado + productos --- */
 .pv-izquierda {
   min-height: 0;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  background: #FFFFFF;
+  border-radius: 16px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  padding: 1.5rem;
+  overflow: hidden;
+}
+
+.pv-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 2px solid #E2E8F0;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+}
+
+.pv-logo {
+  width: 52px;
+  height: 52px;
+  background: var(--azul-suave);
+  border-radius: 12px;
+  padding: 0.35rem;
+  object-fit: contain;
+}
+
+.pv-titulo {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.2vw, 2rem);
+  font-weight: 700;
+  color: #0B3B73;
+}
+
+.pv-estado-texto {
+  margin: 0.15rem 0 0;
+  font-size: clamp(0.9rem, 1.3vw, 1.15rem);
+  font-weight: 500;
+  color: #64748B;
 }
 
 .pv-lista {
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow-y: auto;
+  flex: 1;
 }
 
 .pantalla-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 3.2rem 8rem 7rem 9rem;
-  gap: clamp(0.6rem, 1.2vw, 1.4rem);
+  grid-template-columns: minmax(0, 1fr) 3.5rem 7rem 6rem 8rem;
+  gap: 0.75rem;
   align-items: center;
-  padding: clamp(0.45rem, 1.1vh, 0.85rem) 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-  font-size: clamp(1.05rem, 1.9vw, 1.8rem);
+  padding: 0.75rem 0.5rem;
+  border-bottom: 1px solid #F1F5F9;
+  font-size: clamp(1rem, 1.5vw, 1.35rem);
 }
 
 .pantalla-item-nombre {
   font-weight: 600;
+  color: #1E293B;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.pantalla-item-cantidad,
+.pantalla-item-cantidad {
+  color: #0B3B73;
+  font-weight: 700;
+  text-align: center;
+  background: #EFF6FF;
+  border-radius: 6px;
+  padding: 0.15rem 0.35rem;
+}
+
 .pantalla-item-precio,
 .pantalla-item-descuento {
-  color: rgba(255, 255, 255, 0.78);
+  color: #64748B;
   font-weight: 500;
   text-align: right;
   white-space: nowrap;
@@ -159,72 +181,76 @@
 
 .pantalla-item-subtotal {
   font-weight: 700;
+  color: #0B3B73;
   text-align: right;
   white-space: nowrap;
 }
 
 .pantalla-item-vacio {
-  color: rgba(255, 255, 255, 0.6);
+  color: #94A3B8;
   font-weight: 500;
+  text-align: center;
+  padding: 3rem 1rem;
 }
 
-/* --- Derecha: total gigante + desglose + promos --- */
+/* --- Recuadro Derecho (40%): total gigante + neto/iva + promos --- */
 .pv-derecha {
   display: flex;
   flex-direction: column;
-  gap: clamp(0.5rem, 1.4vh, 1.1rem);
-  padding: clamp(1rem, 2.2vh, 2rem) clamp(1.2rem, 2vw, 2.2rem);
-  border-radius: clamp(14px, 1.6vw, 24px);
-  background: rgba(255, 255, 255, 0.1);
-  border: 2px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25);
+  gap: 1rem;
+  padding: 1.5rem;
+  border-radius: 16px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
   min-height: 0;
 }
 
 .pv-total-et {
   margin: 0;
-  font-size: clamp(1rem, 1.7vw, 1.5rem);
-  font-weight: 600;
+  font-size: 0.95rem;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.82);
+  color: #64748B;
 }
 
 .pv-total {
   margin: 0;
-  font-size: clamp(3.2rem, 7.5vw, 7rem);
+  font-size: clamp(3rem, 6vw, 5.5rem);
   font-weight: 800;
   line-height: 1.05;
-  color: #fff;
+  color: #0B3B73;
   font-variant-numeric: tabular-nums;
 }
 
 .pv-desglose {
   margin: 0;
-  padding-top: clamp(0.5rem, 1.2vh, 0.9rem);
-  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  padding-top: 1rem;
+  border-top: 1px solid #E2E8F0;
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 0.3rem 1rem;
-  font-size: clamp(0.95rem, 1.6vw, 1.4rem);
+  gap: 0.4rem 1rem;
+  font-size: clamp(0.95rem, 1.4vw, 1.25rem);
 }
 
-.pv-desglose dt { color: rgba(255, 255, 255, 0.78); }
-.pv-desglose dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.pv-desglose dt { color: #64748B; font-weight: 500; }
+.pv-desglose dd { margin: 0; font-weight: 700; color: #1E293B; text-align: right; font-variant-numeric: tabular-nums; }
 
 .pv-promo {
   margin-top: auto;
   border-radius: 12px;
   overflow: hidden;
-  background: #fff;
-  max-height: 34vh;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  max-height: 30vh;
   display: grid;
   place-items: center;
 }
 
 .pv-promo img {
   width: 100%;
-  max-height: 34vh;
+  max-height: 30vh;
   object-fit: contain;
 }
 
@@ -264,40 +290,67 @@
 
 /* ---------- Gracias: resumen del pago y vuelto ---------- */
 .pantalla-gracias {
-  background: var(--azul-oscuro);
+  background: #F1F5F9;
+  color: #1E293B;
+}
+
+.pantalla-gracias-card {
+  background: #FFFFFF;
+  border-radius: 20px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
+  padding: 3rem;
+  max-width: 650px;
+  width: 90%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
 }
 
 .pantalla-gracias-titulo {
   margin: 0;
-  font-size: clamp(2.8rem, 6vw, 6rem);
-  font-weight: 700;
+  font-size: clamp(2.2rem, 4vw, 3.5rem);
+  font-weight: 800;
+  color: #0B3B73;
   text-align: center;
 }
 
 .pantalla-gracias-total {
-  margin: clamp(1rem, 3vh, 2rem) 0 0;
-  color: rgba(255, 255, 255, 0.86);
-  font-size: clamp(2rem, 4vw, 4rem);
-  font-weight: 600;
+  margin: 1rem 0 0;
+  color: #1E293B;
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+  font-weight: 800;
 }
 
 .pv-pagos {
-  margin: clamp(1rem, 3vh, 2rem) 0 0;
+  margin: 1.5rem 0 0;
   display: grid;
   grid-template-columns: auto auto;
-  gap: 0.4rem 2rem;
-  font-size: clamp(1rem, 2vw, 1.7rem);
-  padding: clamp(0.8rem, 2vh, 1.4rem) clamp(1.2rem, 3vw, 2.5rem);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.07);
+  gap: 0.5rem 2.5rem;
+  font-size: clamp(1rem, 1.6vw, 1.3rem);
+  padding: 1rem 1.8rem;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  background: #F8FAFC;
+  width: 100%;
+  box-sizing: border-box;
 }
 
-.pv-pagos dt { color: rgba(255, 255, 255, 0.78); }
-.pv-pagos dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
-.pv-pagos .pv-pagos-entregado { color: rgba(255, 255, 255, 0.55); font-size: 0.85em; }
+.pv-pagos dt { color: #64748B; font-weight: 500; text-align: left; }
+.pv-pagos dd { margin: 0; font-weight: 700; color: #1E293B; text-align: right; font-variant-numeric: tabular-nums; }
+.pv-pagos .pv-pagos-entregado { color: #94A3B8; font-size: 0.85em; }
 
 .pv-vuelto {
+  margin: 1.25rem 0 0;
+  padding: 0.75rem 1.5rem;
+  background: #E7F6EC;
+  color: #15803D;
+  border-radius: 12px;
+  font-size: clamp(1.4rem, 2.2vw, 2rem);
+  font-weight: 800;
+  width: 100%;
+  box-sizing: border-box;
+}
   margin: clamp(0.8rem, 2vh, 1.4rem) 0 0;
   padding: clamp(0.6rem, 1.5vh, 1.1rem) clamp(1.5rem, 3vw, 3rem);
   border-radius: 999px;

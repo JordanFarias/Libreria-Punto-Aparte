@@ -152,7 +152,7 @@ th { background: var(--fondo); color: var(--texto-suave); font-weight: 600; font
    ========================================================== */
 :root {
   --rail-azul: #0B3B73;
-  --rail-ancho: 68px;
+  --rail-ancho: 78px;
   --subpanel-ancho: 215px;
   --subpanel-borde: #E2E8F0;
   --subpanel-texto: #1E293B;
@@ -184,24 +184,28 @@ body.layout-vendedor { padding-left: calc(var(--rail-ancho) + var(--subpanel-anc
 .sidebar-logo img { width: 34px; height: 34px; object-fit: contain; }
 .sidebar-rail > a {
   display: grid; place-items: center;
-  width: 46px; height: 46px; border-radius: 12px;
+  width: 50px; height: 50px; border-radius: 12px;
   color: #FFFFFF; text-decoration: none;
   transition: background 0.15s, color 0.15s;
 }
-.sidebar-rail > a:hover { background: rgba(255, 255, 255, 0.16); color: #FFFFFF; }
-.sidebar-rail > a.activo {
-  background: #FFFFFF; color: var(--rail-azul);
-  box-shadow: inset 3px 0 0 #D32F2F;
+.sidebar-rail > a:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
 }
-.sidebar-rail .icono { width: 22px; height: 22px; color: currentColor; }
+.sidebar-rail > a.activo {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  box-shadow: none;
+}
+.sidebar-rail .icono { width: 22px; height: 22px; color: #FFFFFF; }
 
 /* Botones de cuenta y salir anclados al fondo del rail */
-.sidebar-rail-pie { margin-top: auto; display: flex; flex-direction: column; gap: 0.25rem; }
+.sidebar-rail-pie { margin-top: auto; display: flex; flex-direction: column; gap: 0.25rem; align-items: center; }
 .sidebar-rail-pie a,
 .sidebar-rail-pie button {
   display: grid; place-items: center;
-  width: 46px; height: 46px; border-radius: 12px;
-  color: rgba(255, 255, 255, 0.85); text-decoration: none;
+  width: 50px; height: 50px; border-radius: 12px;
+  color: #FFFFFF; text-decoration: none;
   background: none; border: 0; cursor: pointer;
 }
 .sidebar-rail-pie a:hover,

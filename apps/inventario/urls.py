@@ -51,5 +51,6 @@ urlpatterns = [
         views.precios_personalizado,
         name="precios_personalizado",
     ),
+    path("reportar-merma/", views.reportar_merma, name="reportar_merma"),
     path("api/", include("apps.inventario.urls_api")),
 ]

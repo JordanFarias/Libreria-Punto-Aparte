@@ -39,9 +39,11 @@
       {% endif %}
 
       <span class="sidebar-rail-pie">
+        {% if user.es_admin %}
         <a href="{% url 'usuarios:mi_cuenta_password' %}" title="Mi cuenta">
           {% include "componentes/icono.html" with nombre="usuarios" %}
         </a>
+        {% endif %}
         <form method="post" action="{% url 'usuarios:logout' %}">
           {% csrf_token %}
           <button type="submit" title="Cerrar sesión">
@@ -57,26 +59,25 @@
     {% if vn == 'usuarios:inicio' %}
       <p class="sidebar-subpanel-titulo">Inicio</p>
       <a href="{% url 'usuarios:inicio' %}" class="activo">Resumen / Dashboard</a>
-      <a href="{% url 'ventas:pos' %}">Nueva Venta</a>
       <a href="{% url 'ventas:historial' %}?hoy=1">Historial de Ventas</a>
       <a href="{% url 'ventas:historial' %}?tipo=boleta">Boletas y Facturas</a>
 
     {# ---------- Punto de Venta ---------- #}
     {% elif ns == 'ventas' %}
       <p class="sidebar-subpanel-titulo">Punto de Venta</p>
-      <a href="{% url 'ventas:pos' %}" class="{% if vn == 'ventas:pos' %}activo{% endif %}">Nueva Venta</a>
+      <a href="{% url 'ventas:pos' %}" class="{% if vn == 'ventas:pos' %}activo{% endif %}">Terminal POS</a>
       <a href="{% url 'ventas:historial' %}"
-         class="{% if vn == 'ventas:historial' and not request.GET.tipo %}activo{% endif %}">Historial de Ventas</a>
+         class="{% if vn == 'ventas:historial' and not request.GET.tipo and not request.GET.hoy %}activo{% endif %}">Historial de Ventas</a>
       <a href="{% url 'ventas:historial' %}?tipo=boleta"
          class="{% if vn == 'ventas:historial' and request.GET.tipo %}activo{% endif %}">Boletas y Facturas</a>
-      {% if not user.es_admin %}
-        <a href="{% url 'pantalla:cliente' %}" target="_blank" rel="noopener">Pantalla del cliente</a>
-      {% endif %}
+      <a href="{% url 'pantalla:cliente' %}" target="_blank" rel="noopener">Pantalla del Cliente</a>
 
     {# ---------- Inventario ---------- #}
     {% elif ns == 'inventario' %}
       <p class="sidebar-subpanel-titulo">Inventario</p>
       <a href="{% url 'inventario:inicio' %}" class="{% if vn == 'inventario:inicio' %}activo{% endif %}">Productos</a>
+      <a href="{% url 'inventario:reportar_merma' %}"
+         class="{% if vn == 'inventario:reportar_merma' %}activo{% endif %}">Reportar Merma</a>
       {% if user.es_admin %}
         <a href="{% url 'inventario:precios' %}"
            class="{% if vn == 'inventario:precios' %}activo{% endif %}">Ajustes de Precios</a>

@@ -327,6 +327,21 @@
 
   function cancelarVenta() {
     if (!lineas.length) return;
+    var modalConf = document.getElementById("pos-modal-cancelar-conf");
+    if (modalConf) {
+      var nTotal = lineas.reduce(function (s, l) { return s + l.cantidad; }, 0);
+      var pTxt = document.getElementById("pos-cancelar-conf-txt");
+      if (pTxt) {
+        pTxt.textContent = "¿Estás seguro de cancelar la venta actual? Se perderán los " + nTotal + " producto(s) agregados al ticket.";
+      }
+      modalConf.showModal();
+      return;
+    }
+    if (!confirm("¿Cancelar la venta en curso?")) return;
+    ejecutarCancelacion();
+  }
+
+  function ejecutarCancelacion() {
     seleccionado = null;
     limpiarDescuento();
     notaVenta = "";
@@ -843,11 +858,23 @@
   }
 
   elModalCobro.addEventListener("change", function (ev) {
-    if (ev.target.name !== "pos-tipo-doc") return;
-    elFacturaCampos.hidden = tipoDocumentoActual() !== "factura";
-    if (tipoDocumentoActual() === "factura") {
-      elFacturaRut.focus();
+    if (ev.target.name === "pos-tipo-doc") {
+      var esFactura = tipoDocumentoActual() === "factura";
+      elFacturaCampos.style.display = esFactura ? "grid" : "none";
+      elFacturaCampos.hidden = !esFactura;
+      if (esFactura) {
+        elFacturaRut.focus();
+      }
       recalcularPagos();
+    } else if (ev.target.name === "pos-medio-principal") {
+      var medioSeleccionado = ev.target.value;
+      if (pagos.length === 1) {
+        pagos[0].medio = medioSeleccionado;
+        if (medioSeleccionado === "tarjeta") pagos[0].tipo_tarjeta = "debito";
+        else pagos[0].tipo_tarjeta = "";
+        dibujarPagos(false);
+        recalcularPagos();
+      }
     }
   });
 
@@ -1035,12 +1062,17 @@
     elModalTotal.textContent = dinero(totales.total);
     elModalError.hidden = true;
     elDocBoleta.checked = true;
+    elFacturaCampos.style.display = "none";
     elFacturaCampos.hidden = true;
     elFacturaRut.value = "";
     elFacturaRazon.value = "";
     elFacturaGiro.value = "";
     elFacturaDireccion.value = "";
     elRutEstado.hidden = true;
+
+    var radioEfectivo = document.querySelector('input[name="pos-medio-principal"][value="efectivo"]');
+    if (radioEfectivo) radioEfectivo.checked = true;
+
     dibujarPagos(false);
     recalcularPagos();
     elModalCobro.showModal();
@@ -1260,6 +1292,22 @@
 
   elCobrar.addEventListener("click", function () { cola = cola.then(abrirCobro); });
   elCancelarVenta.addEventListener("click", function () { cola = cola.then(cancelarVenta); });
+
+  var btnCancNo = document.getElementById("pos-canc-no");
+  var btnCancSi = document.getElementById("pos-canc-si");
+  var modalCanc = document.getElementById("pos-modal-cancelar-conf");
+  if (btnCancNo && modalCanc) {
+    btnCancNo.addEventListener("click", function () {
+      modalCanc.close();
+      enfocarBuscador();
+    });
+  }
+  if (btnCancSi && modalCanc) {
+    btnCancSi.addEventListener("click", function () {
+      modalCanc.close();
+      cola = cola.then(ejecutarCancelacion);
+    });
+  }
   elAgregarPago.addEventListener("click", function () {
     var r = evaluarPagos();
     pagos.push({ medio: "tarjeta", monto: r.pendiente > 0 ? String(r.pendiente) : "",

@@ -247,10 +247,20 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
     return venta
 
 
-def anular_venta(venta, usuario, motivo):
-    """Anula por completo una venta y repone su stock, de forma atómica."""
-    if not es_admin(usuario):
-        raise SinPermiso("Solo un administrador puede anular ventas")
+def anular_venta(venta, usuario, motivo, autorizador=None):
+    """Anula por completo una venta y repone su stock, de forma atómica.
+
+    Permitido para administradores directamente, o para vendedores si se suministra un
+    administrador autorizador verificado.
+    """
+    admin_responsable = None
+    if es_admin(usuario):
+        admin_responsable = usuario
+    elif autorizador and es_admin(autorizador):
+        admin_responsable = autorizador
+    else:
+        raise SinPermiso("Solo un administrador (o vendedor con autorización de Administrador) puede anular ventas")
+
     motivo = (motivo or "").strip()
     if not motivo:
         raise MotivoObligatorio("El motivo de la anulación es obligatorio")
@@ -282,7 +292,12 @@ def anular_venta(venta, usuario, motivo):
             update_fields=["estado", "motivo_anulacion", "fecha_anulacion", "anulada_por"]
         )
 
-        datos = {"venta_id": venta.pk, "total": str(venta.total), "motivo": motivo}
+        datos = {
+            "venta_id": venta.pk,
+            "total": str(venta.total),
+            "motivo": motivo,
+            "autorizado_por": admin_responsable.username if admin_responsable != usuario else None,
+        }
         transaction.on_commit(
             lambda: integraciones.registrar_auditoria("venta_anulada", usuario, datos)
         )

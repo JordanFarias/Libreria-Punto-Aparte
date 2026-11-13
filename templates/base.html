@@ -23,9 +23,11 @@
               {% if user.es_admin %}Administrador{% else %}Cajero{% endif %}
             </span>
           </span>
+          {% if user.es_admin %}
           <a href="{% url 'usuarios:mi_cuenta_password' %}" class="topbar-cuenta">
             {% include "componentes/icono.html" with nombre="usuarios" %} Mi cuenta
           </a>
+          {% endif %}
           <form method="post" action="{% url 'usuarios:logout' %}">
             {% csrf_token %}
             <button type="submit" class="btn btn-secundario btn-chico">

@@ -401,18 +401,45 @@ def detalle(request, pk):
     )
 
 
-@rol_requerido(ADMIN)
+@rol_requerido(ADMIN, VENDEDOR)
 @require_POST
 def anular(request, pk):
     venta = get_object_or_404(Venta, pk=pk)
+    admin = es_admin(request.user)
+    autorizador = None
+
+    if not admin:
+        # Vendedor requiere PIN / contraseña de un Administrador para autorizar
+        admin_usuario = request.POST.get("admin_usuario", "").strip()
+        admin_password = request.POST.get("admin_password", "").strip()
+        if not admin_usuario or not admin_password:
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied("Solo un administrador puede anular ventas directamente.")
+
+        from django.contrib.auth import authenticate
+        autorizador_user = authenticate(request, username=admin_usuario, password=admin_password)
+        if not autorizador_user or not es_admin(autorizador_user):
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied("Autorización denegada: credenciales de administrador inválidas.")
+        autorizador = autorizador_user
+
+    motivo = request.POST.get("motivo", "").strip()
+    motivo_predefinido = request.POST.get("motivo_predefinido", "").strip()
+    if motivo_predefinido:
+        motivo = f"[{motivo_predefinido}] {motivo}".strip()
+
     try:
-        anular_venta(venta, request.user, request.POST.get("motivo", ""))
+        anular_venta(venta, request.user, motivo, autorizador=autorizador)
     except MotivoObligatorio as exc:
         messages.error(request, str(exc))
     except VentaYaAnulada as exc:
         messages.error(request, str(exc))
-    except SinPermiso as exc:  # no debería ocurrir: el decorador ya filtra
+    except SinPermiso as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(request, f"Venta #{venta.pk} anulada y stock repuesto.")
+        messages.success(request, f"Venta #{venta.pk} anulada exitosamente y stock devuelto a bodega.")
+
+    volver_a = request.POST.get("next")
+    if volver_a == "historial":
+        return redirect("ventas:historial")
     return redirect("ventas:detalle", pk=pk)

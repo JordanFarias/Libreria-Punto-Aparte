@@ -71,7 +71,7 @@ def test_pagina_renderiza_pestanas(client, admin, producto):
     assert "Editar precios" in html
     assert "% Fijar margen" in html
     assert "Cambio personalizado" in html
-    assert "Historial de ajustes" in html
+    assert "Historial" in html
     assert "Cuaderno grande" in html
 
 

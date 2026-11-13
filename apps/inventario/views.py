@@ -415,7 +415,7 @@ def proveedor_toggle(request, pk):
 # Ajustes de precios (pestañas Posnic)
 # ==========================================================
 
-PESTANAS = ("individual", "margen", "personalizado", "historial")
+PESTANAS = ("individual", "personalizado", "margen", "historial")
 
 
 def _contexto_ajustes(tab, **extra):
@@ -645,3 +645,77 @@ def precios_personalizado(request):
         post={"alcance": alcance, "categoria": categoria_id},
     )
     return render(request, "inventario/ajustes_precios.html", contexto)
+
+
+@rol_requerido(ADMIN, VENDEDOR)
+def reportar_merma(request):
+    """Permite registrar stock dañado o merma, descontándolo de forma atómica y auditándolo."""
+    from django.db import transaction
+    from apps.auditoria.servicio import registrar_evento
+
+    producto_id_get = request.GET.get("producto")
+    producto_sel = None
+    if producto_id_get and producto_id_get.isdigit():
+        producto_sel = Producto.objects.filter(pk=producto_id_get, activo=True).first()
+
+    if request.method == "POST":
+        p_id = request.POST.get("producto_id")
+        cantidad_raw = request.POST.get("cantidad", "1")
+        motivo = request.POST.get("motivo", "").strip()
+        observacion = request.POST.get("observacion", "").strip()
+
+        try:
+            cantidad = int(cantidad_raw)
+            if cantidad <= 0:
+                raise ValueError("La cantidad debe ser mayor a cero.")
+        except ValueError:
+            messages.error(request, "La cantidad ingresada no es válida.")
+            return redirect("inventario:reportar_merma")
+
+        if not motivo or not observacion:
+            messages.error(request, "El motivo y la observación son obligatorios.")
+            return redirect("inventario:reportar_merma")
+
+        with transaction.atomic():
+            prod = get_object_or_404(Producto.objects.select_for_update(), pk=p_id, activo=True)
+            if prod.stock_actual < cantidad:
+                messages.error(
+                    request,
+                    f"No se puede registrar merma de {cantidad} unidades: el producto '{prod.nombre}' solo tiene {prod.stock_actual} en stock.",
+                )
+                return redirect("inventario:reportar_merma")
+
+            stock_anterior = prod.stock_actual
+            prod.stock_actual -= cantidad
+            prod.save(update_fields=["stock_actual"])
+
+            datos_audit = {
+                "producto_id": prod.pk,
+                "sku": prod.sku,
+                "producto_nombre": prod.nombre,
+                "cantidad_merma": cantidad,
+                "stock_anterior": stock_anterior,
+                "stock_nuevo": prod.stock_actual,
+                "motivo": motivo,
+                "observacion": observacion,
+            }
+            transaction.on_commit(
+                lambda: registrar_evento(
+                    tipo="merma_stock",
+                    usuario=request.user,
+                    detalle=datos_audit,
+                )
+            )
+
+        messages.success(
+            request,
+            f"Merma registrada: se descontaron {cantidad} unidad(es) de '{prod.nombre}'. Stock restante: {prod.stock_actual}.",
+        )
+        return redirect("inventario:inicio")
+
+    productos = Producto.objects.filter(activo=True).order_by("nombre")
+    return render(
+        request,
+        "inventario/reportar_merma.html",
+        {"productos": productos, "producto_sel": producto_sel},
+    )

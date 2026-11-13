@@ -54,6 +54,8 @@ def calcular_margen(productos, porcentaje, formula, omitir):
 
     ``cambios`` es una lista de ``(producto, precio_anterior, precio_nuevo)``
     con el precio nuevo ya redondeado a pesos enteros.
+    Valida estrictamente que si precio_costo <= 0, el producto se omita automáticamente
+    para evitar que jamás asigne $0.
     """
     porcentaje = _decimal(porcentaje)
     if not (0 < porcentaje < 100):
@@ -64,16 +66,20 @@ def calcular_margen(productos, porcentaje, formula, omitir):
     omitidos = 0
     for producto in productos:
         costo = producto.precio_costo
+        if costo <= CERO:
+            omitidos += 1
+            continue
+
         if formula == "margen":
             nuevo = costo / (CERO + 1 - factor_recargo)
         else:  # recargo sobre el costo
             nuevo = costo * (CERO + 1 + factor_recargo)
         nuevo = _cuantizar(nuevo)
 
-        if omitir and (costo <= CERO or nuevo < costo):
+        if omitir and nuevo < costo:
             omitidos += 1
             continue
-        if nuevo < CERO:
+        if nuevo <= CERO:
             omitidos += 1
             continue
         if nuevo == producto.precio_venta:

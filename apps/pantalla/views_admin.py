@@ -35,6 +35,8 @@ def _normalizar(doc):
     return {
         "id": str(doc.get("_id")),
         "titulo": str(doc.get("titulo") or ""),
+        "subtitulo": str(doc.get("subtitulo") or ""),
+        "vigencia": str(doc.get("vigencia") or ""),
         "tipo_archivo": tipo,
         "ruta_archivo": str(doc.get("ruta_archivo") or ""),
         "duracion_segundos": max(1, duracion),
@@ -88,6 +90,8 @@ def _guardar(coleccion, form, doc=None):
 
     documento = {
         "titulo": datos["titulo"],
+        "subtitulo": datos.get("subtitulo", ""),
+        "vigencia": datos.get("vigencia", ""),
         "tipo_archivo": datos["tipo_archivo"],
         "ruta_archivo": ruta,
         "duracion_segundos": datos["duracion_segundos"],

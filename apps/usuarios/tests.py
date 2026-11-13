@@ -348,8 +348,8 @@ def test_reset_password_debil_rechazada(client, admin, vendedor):
     assert "nueva_password" in r.context["form"].errors
 
 
-def test_cambio_propia_password(client, vendedor):
-    client.force_login(vendedor)
+def test_cambio_propia_password(client, admin):
+    client.force_login(admin)
     nueva = "MiClaveNueva2026#"
     r = client.post(
         reverse("usuarios:mi_cuenta_password"),
@@ -360,12 +360,12 @@ def test_cambio_propia_password(client, vendedor):
         },
     )
     assert r.status_code == 302
-    vendedor.refresh_from_db()
-    assert vendedor.check_password(nueva)
+    admin.refresh_from_db()
+    assert admin.check_password(nueva)
 
 
-def test_cambio_propia_password_antigua_mal(client, vendedor):
-    client.force_login(vendedor)
+def test_cambio_propia_password_antigua_mal(client, admin):
+    client.force_login(admin)
     r = client.post(
         reverse("usuarios:mi_cuenta_password"),
         {
@@ -376,6 +376,12 @@ def test_cambio_propia_password_antigua_mal(client, vendedor):
     )
     assert r.status_code == 200
     assert "old_password" in r.context["form"].errors
+
+
+def test_vendedor_no_puede_cambiar_password(client, vendedor):
+    client.force_login(vendedor)
+    r = client.get(reverse("usuarios:mi_cuenta_password"))
+    assert r.status_code == 302
 
 
 def test_mi_cuenta_requiere_sesion(client):

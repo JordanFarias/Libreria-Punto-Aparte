@@ -26,16 +26,15 @@
 
     <!-- ============ VENTA ACTIVA: 60% ticket · 40% total ============ -->
     <section id="estado-venta" class="pantalla-venta" hidden>
-      <header class="pv-cabecera">
-        <img class="pv-logo" src="{% static 'img/logo.svg' %}" alt="">
-        <div class="pv-cabecera-texto">
-          <h1 class="pv-titulo">Librería Punto Aparte</h1>
-          <p id="pv-estado-texto" class="pv-estado-texto">Atendiendo su compra…</p>
-        </div>
-      </header>
-
       <div class="pv-cuerpo">
         <div class="pv-izquierda">
+          <header class="pv-cabecera">
+            <img class="pv-logo" src="{% static 'img/logo.svg' %}" alt="">
+            <div class="pv-cabecera-texto">
+              <h1 class="pv-titulo">Librería Punto Aparte</h1>
+              <p id="pv-estado-texto" class="pv-estado-texto">Atendiendo su compra…</p>
+            </div>
+          </header>
           <ul id="lista-carrito" class="pv-lista"></ul>
         </div>
 
@@ -63,10 +62,12 @@
 
     <!-- ============ GRACIAS: resumen del pago ============ -->
     <section id="estado-gracias" class="pantalla-estado pantalla-gracias" hidden>
-      <p class="pantalla-gracias-titulo">¡Gracias por su compra!</p>
-      <p class="pantalla-gracias-total" id="total-gracias">$0</p>
-      <dl id="pv-pagos" class="pv-pagos" hidden></dl>
-      <p id="pv-vuelto" class="pv-vuelto" hidden></p>
+      <div class="pantalla-gracias-card">
+        <p class="pantalla-gracias-titulo">¡Gracias por su compra!</p>
+        <p class="pantalla-gracias-total" id="total-gracias">$0</p>
+        <dl id="pv-pagos" class="pv-pagos" hidden></dl>
+        <p id="pv-vuelto" class="pv-vuelto" hidden></p>
+      </div>
     </section>
 
     <div id="pantalla-reconectando" class="pantalla-reconectando" hidden role="status">

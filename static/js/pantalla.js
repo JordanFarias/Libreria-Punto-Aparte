@@ -173,24 +173,63 @@
     detenerVideo();
   }
 
-  // Promoción giratoria en el panel derecho durante la venta (solo imágenes).
+  // Promoción giratoria en el panel derecho durante la venta (banners de texto o imagen).
   function rotarPromoVenta() {
     clearTimeout(temporizadorPromoVenta);
     cargarPromociones().then(function (listaPromos) {
       if (!promoVentaActiva) return;
-      var imagenes = listaPromos.filter(function (p) {
-        return p.tipo_archivo !== "video";
-      });
-      if (!imagenes.length || !pvPromo) {
+      if (!listaPromos.length || !pvPromo) {
         if (pvPromo) pvPromo.hidden = true;
         return;
       }
-      var promo = imagenes[promoVentaIndice % imagenes.length];
+      var promo = listaPromos[promoVentaIndice % listaPromos.length];
       promoVentaIndice += 1;
-      pvPromoImg.src = promo.ruta_archivo;
-      pvPromoImg.alt = promo.titulo || "Promoción";
+
+      pvPromo.textContent = "";
+      if (promo.ruta_archivo && promo.tipo_archivo !== "video") {
+        var img = document.createElement("img");
+        img.src = promo.ruta_archivo;
+        img.alt = promo.titulo || "Promoción";
+        pvPromo.appendChild(img);
+      } else {
+        var caja = document.createElement("div");
+        caja.style.padding = "1rem";
+        caja.style.textAlign = "center";
+        caja.style.background = "#EFF6FF";
+        caja.style.borderRadius = "12px";
+        caja.style.border = "1px solid #BFDBFE";
+        caja.style.width = "100%";
+        caja.style.boxSizing = "border-box";
+
+        var tit = document.createElement("p");
+        tit.style.margin = "0";
+        tit.style.fontWeight = "700";
+        tit.style.color = "#0B3B73";
+        tit.style.fontSize = "1.1rem";
+        tit.textContent = "🌟 " + (promo.titulo || "");
+        caja.appendChild(tit);
+
+        if (promo.subtitulo) {
+          var sub = document.createElement("p");
+          sub.style.margin = "0.25rem 0 0";
+          sub.style.fontWeight = "600";
+          sub.style.color = "#D32F2F";
+          sub.style.fontSize = "0.95rem";
+          sub.textContent = promo.subtitulo;
+          caja.appendChild(sub);
+        }
+        if (promo.vigencia) {
+          var vig = document.createElement("p");
+          vig.style.margin = "0.25rem 0 0";
+          vig.style.color = "#64748B";
+          vig.style.fontSize = "0.8rem";
+          vig.textContent = promo.vigencia;
+          caja.appendChild(vig);
+        }
+        pvPromo.appendChild(caja);
+      }
       pvPromo.hidden = false;
-      var segundos = Math.max(3, Number(promo.duracion_segundos) || 10);
+      var segundos = Math.max(4, Number(promo.duracion_segundos) || 10);
       temporizadorPromoVenta = setTimeout(rotarPromoVenta, segundos * 1000);
     });
   }

@@ -2,6 +2,7 @@
 {% load static ventas_extras %}
 
 {% block titulo %}Historial de ventas · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Punto de Venta{% endblock %}
 
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'css/pos.css' %}?v=20261113">
@@ -53,7 +54,10 @@
           {% endfor %}
         </select>
       </label>
-      <label><input type="checkbox" name="hoy" value="1" {% if filtros.hoy %}checked{% endif %} onchange="this.form.submit()"> Solo de hoy</label>
+      <label class="hv-label-checkbox">
+        <input type="checkbox" name="hoy" value="1" {% if filtros.hoy %}checked{% endif %} onchange="this.form.submit()">
+        <span>Solo de hoy</span>
+      </label>
       <button type="submit">Filtrar</button>
     </form>
   {% endif %}
@@ -75,6 +79,7 @@
             <a href="{% url 'ventas:detalle' v.pk %}" class="hv-enlace">Ver</a>
             {% if not v.esta_anulada %}
               · <a href="{% url 'ventas:boleta_imprimir' v.pk %}" target="_blank" rel="noopener" class="hv-enlace">Reimprimir</a>
+              · <a href="{% url 'ventas:detalle' v.pk %}" class="hv-enlace" style="color: #B71C1C;">Anular</a>
             {% endif %}
           </td>
         </tr>
