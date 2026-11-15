@@ -5,13 +5,17 @@ const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const vm = require('node:vm');
 
-function iniciar(fallaStorage = false) {
+function iniciar(fallaStorage = false, cotizacion = null) {
+  const solicitudes = [];
   const nodos = new Map();
   const eventos = [];
   const almacen = new Map();
   function nodo() {
     return {
-      dataset: {}, value: '', children: [], hidden: false, open: false,
+      dataset: {}, value: '', children: [], hidden: false, open: false, style: {},
+      options: [{textContent: 'Sin descuento general'}, {textContent: 'General · 10%'}], selectedIndex: 1,
+      set textContent(valor) { this.texto = valor; this.children = []; },
+      get textContent() { return this.texto || ''; },
       classList: { toggle() {}, add() {}, remove() {} },
       listeners: {},
       addEventListener(tipo, fn) { this.listeners[tipo] = fn; },
@@ -41,7 +45,10 @@ function iniciar(fallaStorage = false) {
       ok: true, headers: { get() { return 'application/json'; } },
       async json() {
         if (!opciones.body) return { resultados: [] };
-        const { items } = JSON.parse(opciones.body);
+        const cuerpo = JSON.parse(opciones.body);
+        solicitudes.push(cuerpo);
+        if (cotizacion) return cotizacion(cuerpo);
+        const { items } = cuerpo;
         return {
           lineas: items.map(i => ({ ...i, nombre: 'Libro', stock: 10, precio_unitario: '1000', subtotal: '1000' })),
           subtotal: '1000', descuento: '0', iva: '160', total: '1000',
@@ -61,11 +68,13 @@ function iniciar(fallaStorage = false) {
         },
         esperar: function () { return cola; },
         recuperar: recuperarVenta,
+        recalcular: function () { return aplicar(itemsActuales()); },
+        agregarLibro: function () { return agregarProducto({id: 1, nombre: "Libro", stock: 10}); },
         agregar: function () { return agregarProducto({id: 2, nombre: "Otro libro", stock: 10}); }
       };
       window.PosCarrito = {`);
   vm.runInContext(fuente, contexto);
-  return { contexto, nodos, eventos, almacen };
+  return { contexto, nodos, eventos, almacen, solicitudes };
 }
 
 test('pausar guarda el ticket, vacía a $0, activa reposo y permite seguir vendiendo', { timeout: 2000 }, async () => {
@@ -117,4 +126,83 @@ test('el ticket pausado se puede recuperar sin bloquear la cola', { timeout: 200
   assert.equal(c.window.PosCarrito.obtener().nota, 'Conservar nota');
   assert.equal(nodos.get('pos-espera-n').textContent, '0');
   assert.equal(nodos.get('pos-cobrar').disabled, false);
+});
+
+
+// Importes de respuesta controlados: estos casos verifican la interacción del
+// cajero y los datos enviados, el cálculo real se prueba con PostgreSQL.
+function cotizacionDescuentos(cuerpo) {
+  const lineas = cuerpo.items.map(i => {
+    const omitido = cuerpo.sin_descuento_ids.includes(i.producto_id);
+    const monto = omitido ? 0 : (cuerpo.descuento_general_id ? 740 : 600);
+    return { ...i, nombre: 'Libro', stock: 10, precio_unitario: '1000',
+      subtotal: '2000', total: String(2000 - monto), descuento: String(monto),
+      descuento_porcentaje: cuerpo.descuento_general_id ? '37.00' : '30.00',
+      descuento_nombre: 'Oferta', descuento_omitido: omitido };
+  });
+  return { lineas, subtotal: '2000', descuento: lineas[0]?.descuento || '0',
+    iva: '200', total: lineas[0]?.total || '0' };
+}
+
+test('seleccionar general, quitar por fila y restaurar envía los datos correctos', { timeout: 2000 }, async () => {
+  const { contexto: c, nodos, solicitudes, eventos, almacen } = iniciar(false, cotizacionDescuentos);
+  c.window.prueba.cargar();
+  const selector = nodos.get('pos-descuento-general');
+  selector.value = '7';
+  selector.listeners.change();
+  await c.window.prueba.esperar();
+  assert.equal(solicitudes.at(-1).descuento_general_id, 7);
+  assert.equal(solicitudes.at(-1).descuento_pct, '0');
+  assert.equal(nodos.get('pos-chip-descuento').hidden, false);
+  assert.equal(nodos.get('pos-chip-descuento-texto').textContent, 'General · 10%');
+  function botonFila() {
+    const fila = nodos.get('pos-carrito').children[0];
+    return fila.children.find(n => n.className === 'pos-linea-desc').children.at(-1);
+  }
+  botonFila().listeners.click();
+  await c.window.prueba.esperar();
+  assert.deepEqual(solicitudes.at(-1).sin_descuento_ids, [1]);
+  assert.equal(c.window.PosCarrito.obtener().lineas[0].descuento, '0');
+  assert.equal(eventos.at(-1).detail.descuento_general_id, 7);
+  botonFila().listeners.click();
+  await c.window.prueba.esperar();
+  assert.deepEqual(solicitudes.at(-1).sin_descuento_ids, []);
+  assert.equal(c.window.PosCarrito.obtener().lineas[0].descuento, '740');
+  nodos.get('pos-btn-pausar').listeners.click();
+  await c.window.prueba.esperar();
+  assert.equal(JSON.parse(almacen.get('pos_ventas_en_espera'))[0].descuento_general_id, 7);
+  c.window.prueba.recuperar(0);
+  await c.window.prueba.esperar();
+  assert.equal(c.window.PosCarrito.obtener().descuento_general_id, 7);
+  nodos.get('pos-chip-descuento-x').listeners.click();
+  await c.window.prueba.esperar();
+  assert.equal(solicitudes.at(-1).descuento_general_id, null);
+  assert.equal(c.window.PosCarrito.obtener().lineas[0].descuento, '600');
+});
+
+test('una regla rechazada no queda seleccionada ni bloquea la caja', { timeout: 2000 }, async () => {
+  const { contexto: c, nodos } = iniciar(false, cuerpo => {
+    if (cuerpo.descuento_general_id) throw Error('Regla inactiva');
+    return cotizacionDescuentos(cuerpo);
+  });
+  c.window.prueba.cargar();
+  await c.window.prueba.recalcular();
+  const selector = nodos.get('pos-descuento-general');
+  selector.value = '7';
+  selector.listeners.change();
+  await c.window.prueba.esperar();
+  assert.equal(c.window.PosCarrito.obtener().descuento_general_id, null);
+  assert.equal(selector.value, '');
+  assert.match(nodos.get('pos-error').textContent, /Regla inactiva/);
+  assert.equal(nodos.get('pos-cobrar').disabled, false);
+});
+
+test('escanear repetidamente aumenta cantidades sin perder operaciones', { timeout: 2000 }, async () => {
+  const { contexto: c } = iniciar();
+  c.window.prueba.agregarLibro();
+  c.window.prueba.agregarLibro();
+  c.window.prueba.agregarLibro();
+  await c.window.prueba.esperar();
+  assert.equal(c.window.PosCarrito.obtener().lineas.length, 1);
+  assert.equal(c.window.PosCarrito.obtener().lineas[0].cantidad, 3);
 });

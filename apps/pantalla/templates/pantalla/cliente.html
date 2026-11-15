@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pantalla del cliente — Punto Aparte</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
-  <link rel="stylesheet" href="{% static 'css/base.css' %}?v=20261114">
-  <link rel="stylesheet" href="{% static 'css/pantalla.css' %}?v=20261114">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}?v=20261115-descuentos">
+  <link rel="stylesheet" href="{% static 'css/pantalla.css' %}?v=20261115-descuentos">
 </head>
 <body class="pantalla-body">
   <div id="pantalla-cliente"
@@ -42,6 +42,8 @@
           <p class="pv-total-et">Total a pagar</p>
           <p id="total-venta" class="pv-total">$0</p>
           <dl class="pv-desglose">
+            <dt>Subtotal</dt><dd id="pv-subtotal">$0</dd>
+            <dt>Descuentos</dt><dd id="pv-descuento">$0</dd>
             <dt>Neto</dt><dd id="pv-neto">$0</dd>
             <dt>IVA (19%)</dt><dd id="pv-iva">$0</dd>
           </dl>
@@ -76,6 +78,6 @@
     </div>
   </div>
 
-  <script src="{% static 'js/pantalla.js' %}?v=20261114"></script>
+  <script src="{% static 'js/pantalla.js' %}?v=20261115-descuentos"></script>
 </body>
 </html>

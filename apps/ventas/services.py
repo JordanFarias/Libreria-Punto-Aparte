@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from . import integraciones
 from .carrito import armar_lineas, modelo_producto, normalizar_items
+from .descuentos import cotizar
 from .excepciones import (
     CarritoInvalido,
     MotivoObligatorio,
@@ -16,7 +17,7 @@ from .excepciones import (
     VentaYaAnulada,
 )
 from .models import DetalleVenta, Pago, Venta
-from .pricing import calcular_totales, normalizar_monto_descuento, normalizar_porcentaje
+from .pricing import normalizar_monto_descuento, normalizar_porcentaje
 from .validacion import normalizar_documento
 
 ADMIN = "admin"
@@ -61,6 +62,8 @@ def resolver_pagos(pagos, total):
     Devuelve una lista de ``(medio, monto, monto_entregado | None,
     tipo_tarjeta, codigo_autorizacion)``.
     """
+    if total == 0 and pagos == []:
+        return []
     if not isinstance(pagos, list) or not pagos:
         raise PagoInvalido("Debes registrar al menos un pago")
 
@@ -139,7 +142,8 @@ def _reponer_stock(cantidades):
 
 
 def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
-                descuento_monto=None, nota=""):
+                descuento_monto=None, nota="", descuento_general_id=None,
+                sin_descuento_ids=None):
     """Registra una venta completa de forma atómica.
 
     1. Valida la forma del carrito, el descuento (% o monto fijo, excluyentes
@@ -178,10 +182,12 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
         }
         lineas = armar_lineas(cantidades, bloqueados)  # revalida stock bajo bloqueo
 
-        totales = calcular_totales(
-            (linea.subtotal for linea in lineas),
+        lineas, totales = cotizar(
+            lineas,
             pct,
             descuento_monto=monto or None,
+            descuento_general_id=descuento_general_id,
+            sin_descuento_ids=sin_descuento_ids,
         )
         if totales.iva_pendiente:
             raise ReglaPendiente("La regla de IVA aún no está definida")
@@ -209,6 +215,9 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
                     cantidad=linea.cantidad,
                     precio_unitario=linea.precio_unitario,
                     subtotal=linea.subtotal,
+                    descuento=linea.descuento,
+                    descuento_porcentaje=linea.descuento_porcentaje,
+                    descuento_nombre=linea.descuento_nombre,
                 )
                 for linea in lineas
             ]

@@ -82,6 +82,8 @@
       <a href="{% url 'inventario:reportar_merma' %}"
          class="{% if vn == 'inventario:reportar_merma' %}activo{% endif %}">Reportar Merma</a>
       {% if user.es_admin %}
+        <a href="{% url 'inventario:descuentos' %}"
+           class="{% if url_name == 'descuentos' or url_name == 'descuento_crear' or url_name == 'descuento_editar' %}activo{% endif %}">Descuentos</a>
         <a href="{% url 'inventario:precios' %}"
            class="{% if vn == 'inventario:precios' %}activo{% endif %}">Ajustes de Precios</a>
         <a href="{% url 'inventario:categorias' %}"

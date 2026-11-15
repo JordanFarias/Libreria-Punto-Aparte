@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}{{ titulo }} · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Inventario{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+<link rel="stylesheet" href="{% static 'css/inventario.css' %}">
+{% endblock %}
+{% block contenido %}
+<div class="tarjeta-formulario">
+  <div class="formulario-cabecera"><h2>{{ titulo }}</h2></div>
+  <form method="post" class="formulario-cuerpo">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="formulario-grid">
+      {% for field in form %}
+      <div class="campo{% if field.name == 'activo' %} campo-check{% endif %}" data-campo="{{ field.name }}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}{{ field.errors }}
+      </div>
+      {% endfor %}
+    </div>
+    <p class="texto-suave">Los generales se aplican manualmente en caja. Categoría y marca se aplican automáticamente a los productos que coincidan.</p>
+    <div class="formulario-acciones">
+      <a href="{% url 'inventario:descuentos' %}" class="btn btn-secundario">Cancelar</a>
+      <button type="submit" class="btn btn-primario">Guardar</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/descuentos.js' %}"></script>{% endblock %}

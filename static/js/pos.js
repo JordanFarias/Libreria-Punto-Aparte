@@ -37,6 +37,7 @@
 
   // Descuento (% o monto fijo), nota de venta y ventas en espera.
   var puedeDescontar = raiz.dataset.puedeDescontar === "1";
+  var elGeneral = document.getElementById("pos-descuento-general");
   var elBtnDescuento = document.getElementById("pos-btn-descuento");
   var elChipDescuento = document.getElementById("pos-chip-descuento");
   var elChipDescuentoTexto = document.getElementById("pos-chip-descuento-texto");
@@ -98,6 +99,9 @@
   var totales = { subtotal: "0", descuento: "0", iva: "0", total: "0", iva_pendiente: false };
   var descuentoPct = "0";
   var descuentoMonto = "0"; // monto fijo $ CLP (excluyente con el %)
+  var descuentoGeneralId = null;
+  var sinDescuentoIds = [];
+  var descuentosConfirmados = { pct: "0", monto: "0", general: null, omitidos: [] };
   var notaVenta = "";
   var seleccionado = null;
   var cola = Promise.resolve(); // serializa operaciones (escáner rápido)
@@ -169,8 +173,9 @@
     });
   }
 
-  function calcularEnServidor(items, pct, monto) {
-    var cuerpo = { items: items, descuento_pct: pct };
+  function calcularEnServidor(items, pct, monto, general, omitidos) {
+    var cuerpo = { items: items, descuento_pct: pct,
+      descuento_general_id: general || null, sin_descuento_ids: omitidos || [] };
     if (monto && Number(monto) > 0) cuerpo.descuento_monto = monto;
     return fetch(URL_CALCULAR, {
       method: "POST",
@@ -265,47 +270,62 @@
     });
   }
 
-  function aplicar(items, despues) {
-    var pctPrevio = descuentoPct;
-    var montoPrevio = descuentoMonto;
-    cola = cola.then(function () {
-      return calcularEnServidor(items, descuentoPct, descuentoMonto)
-        .then(function (r) {
-          var porId = {};
-          r.lineas.forEach(function (l) { porId[l.producto_id] = l; });
-          lineas = items
-            .map(function (i) { return porId[i.producto_id]; })
-            .filter(Boolean);
-          totales = r;
-          limpiarError();
-          dibujar();
-          if (despues) despues();
-        })
-        .catch(function (e) {
-          mostrarError(e.message);
-          // El servidor rechazó el descuento (o el carrito): se revierte.
-          descuentoPct = pctPrevio;
-          descuentoMonto = montoPrevio;
-          dibujar();
+  function opcionesDescuento() {
+    return { pct: descuentoPct, monto: descuentoMonto,
+      general: descuentoGeneralId, omitidos: sinDescuentoIds.slice() };
+  }
+
+  function restaurarOpciones(opciones) {
+    descuentoPct = opciones.pct;
+    descuentoMonto = opciones.monto;
+    descuentoGeneralId = opciones.general;
+    sinDescuentoIds = opciones.omitidos.slice();
+  }
+
+  function aplicarAhora(items, despues, opciones) {
+    opciones = opciones || opcionesDescuento();
+    return calcularEnServidor(items, opciones.pct, opciones.monto, opciones.general, opciones.omitidos)
+      .then(function (r) {
+        var porId = {};
+        r.lineas.forEach(function (l) { porId[l.producto_id] = l; });
+        lineas = items.map(function (i) { return porId[i.producto_id]; }).filter(Boolean);
+        totales = r;
+        restaurarOpciones(opciones);
+        sinDescuentoIds = sinDescuentoIds.filter(function (id) {
+          return lineas.some(function (l) { return l.producto_id === id; });
         });
-    });
+        descuentosConfirmados = opcionesDescuento();
+        limpiarError();
+        dibujar();
+        if (despues) despues();
+      }).catch(function (e) {
+        restaurarOpciones(descuentosConfirmados);
+        mostrarError(e.message);
+        dibujar();
+      });
+  }
+
+  function aplicar(items, despues) {
+    var opciones = opcionesDescuento();
+    cola = cola.then(function () { return aplicarAhora(items, despues, opciones); });
     return cola;
   }
 
   function agregarProducto(producto) {
-    var existente = lineas.filter(function (l) { return l.producto_id === producto.id; })[0];
-    var enCarrito = existente ? existente.cantidad : 0;
-    if (enCarrito + 1 > producto.stock) {
-      toast("Stock insuficiente: quedan " + producto.stock + " de «" + producto.nombre + "».", true);
-      enfocarBuscador();
-      return cola;
-    }
-    var items = itemsActuales();
-    if (existente) existente.cantidad += 1;
-    else items.push({ producto_id: producto.id, cantidad: 1 });
-    seleccionado = producto.id;
-    toast("Agregado: " + producto.nombre);
-    return aplicar(items, enfocarBuscador);
+    cola = cola.then(function () {
+      var items = itemsActuales();
+      var existente = items.filter(function (l) { return l.producto_id === producto.id; })[0];
+      if ((existente ? existente.cantidad : 0) + 1 > producto.stock) {
+        toast("Stock insuficiente: quedan " + producto.stock + " de «" + producto.nombre + "».", true);
+        enfocarBuscador();
+        return;
+      }
+      if (existente) existente.cantidad += 1;
+      else items.push({ producto_id: producto.id, cantidad: 1 });
+      seleccionado = producto.id;
+      return aplicarAhora(items, function () { toast("Agregado: " + producto.nombre); enfocarBuscador(); });
+    });
+    return cola;
   }
 
   function cambiarCantidad(id, cantidad) {
@@ -323,6 +343,7 @@
   function limpiarDescuento() {
     descuentoPct = "0";
     descuentoMonto = "0";
+    descuentoGeneralId = null;
   }
 
   function cancelarVenta() {
@@ -345,10 +366,13 @@
     seleccionado = null;
     limpiarDescuento();
     notaVenta = "";
-    return aplicar([], function () {
-      toast("Venta cancelada: el carrito quedó vacío.");
-      enfocarBuscador();
-    });
+    sinDescuentoIds = [];
+    descuentosConfirmados = opcionesDescuento();
+    lineas = [];
+    totales = { subtotal: "0", descuento: "0", iva: "0", total: "0", iva_pendiente: false };
+    dibujar();
+    toast("Venta cancelada: el carrito quedó vacío.");
+    enfocarBuscador();
   }
 
   function dibujar() {
@@ -408,16 +432,31 @@
 
       fila.appendChild(el("div", "pos-linea-precio", dinero(l.precio_unitario)));
 
-      // Descuento global repartido proporcionalmente (solo informativo).
-      var subtotalNum = Number(totales.subtotal) || 0;
-      var descLinea = 0;
-      if (Number(totales.descuento) > 0 && subtotalNum > 0) {
-        descLinea = Math.round(Number(totales.descuento) * Number(l.subtotal) / subtotalNum);
-      }
-      fila.appendChild(el("div", "pos-linea-desc",
-        descLinea > 0 ? "−" + dinero(descLinea) : "—"));
-
-      fila.appendChild(el("div", "pos-linea-sub", dinero(l.subtotal)));
+      var desc = el("div", "pos-linea-desc");
+      if (Number(l.descuento) > 0) {
+        desc.appendChild(el("span", null, Number(l.descuento_porcentaje) + "%"));
+        desc.appendChild(el("span", null, "−" + dinero(l.descuento)));
+        desc.title = l.descuento_nombre || "";
+        var quitarDesc = el("button", "pos-quitar-desc", "×");
+        quitarDesc.type = "button";
+        quitarDesc.setAttribute("aria-label", "Quitar descuento de " + l.nombre);
+        quitarDesc.addEventListener("click", function () {
+          if (sinDescuentoIds.indexOf(l.producto_id) === -1) sinDescuentoIds.push(l.producto_id);
+          aplicar(itemsActuales());
+        });
+        desc.appendChild(quitarDesc);
+      } else if (l.descuento_omitido) {
+        var restaurar = el("button", "pos-quitar-desc", "Aplicar");
+        restaurar.type = "button";
+        restaurar.setAttribute("aria-label", "Restaurar descuento de " + l.nombre);
+        restaurar.addEventListener("click", function () {
+          sinDescuentoIds = sinDescuentoIds.filter(function (id) { return id !== l.producto_id; });
+          aplicar(itemsActuales());
+        });
+        desc.appendChild(restaurar);
+      } else desc.textContent = "—";
+      fila.appendChild(desc);
+      fila.appendChild(el("div", "pos-linea-sub", dinero(l.total === undefined ? l.subtotal : l.total)));
       elCarrito.appendChild(fila);
     });
 
@@ -439,9 +478,16 @@
     // Chip del descuento activo (% o monto fijo).
     var hayPct = Number(descuentoPct) > 0;
     var hayMonto = Number(descuentoMonto) > 0;
-    elChipDescuento.hidden = !(hayPct || hayMonto);
-    if (hayPct) elChipDescuentoTexto.textContent = descuentoPct + "%";
-    else if (hayMonto) elChipDescuentoTexto.textContent = dinero(descuentoMonto);
+    var hayGeneral = descuentoGeneralId !== null;
+    elGeneral.value = hayGeneral ? String(descuentoGeneralId) : "";
+    elGeneral.disabled = !lineas.length;
+    elChipDescuento.hidden = !(hayPct || hayMonto || hayGeneral);
+    if (hayGeneral) {
+      var opcion = elGeneral.options[elGeneral.selectedIndex];
+      elChipDescuentoTexto.textContent = opcion ? opcion.textContent : "Descuento general";
+    }
+    if (!hayGeneral && hayPct) elChipDescuentoTexto.textContent = descuentoPct + "%";
+    else if (!hayGeneral && hayMonto) elChipDescuentoTexto.textContent = dinero(descuentoMonto);
 
     elNota.value = notaVenta;
     actualizarEspera();
@@ -452,6 +498,8 @@
           lineas: lineas.slice(),
           totales: Object.assign({}, totales),
           descuento_pct: descuentoPct,
+          descuento_general_id: descuentoGeneralId,
+          sin_descuento_ids: sinDescuentoIds.slice(),
           descuento_monto: descuentoMonto,
           nota: notaVenta,
           estado: lineas.length ? "activa" : "inactiva",
@@ -628,6 +676,7 @@
       elDescError.hidden = false;
       return;
     }
+    descuentoGeneralId = null;
     descuentoPct = pct && Number(pct) > 0 ? pct : "0";
     descuentoMonto = monto && Number(monto) > 0 ? monto : "0";
     elModalDescuento.close();
@@ -639,6 +688,11 @@
     });
   }
 
+  elGeneral.addEventListener("change", function () {
+    limpiarDescuento();
+    descuentoGeneralId = elGeneral.value ? Number(elGeneral.value) : null;
+    aplicar(itemsActuales(), enfocarBuscador);
+  });
   elBtnDescuento.addEventListener("click", abrirDescuento);
   elChipDescuentoX.addEventListener("click", function () {
     limpiarDescuento();
@@ -693,6 +747,8 @@
           return { producto_id: l.producto_id, nombre: l.nombre, cantidad: l.cantidad };
         }),
         descuento_pct: descuentoPct,
+        descuento_general_id: descuentoGeneralId,
+        sin_descuento_ids: sinDescuentoIds.slice(),
         descuento_monto: descuentoMonto,
         nota: notaVenta,
         n: lineas.reduce(function (s, l) { return s + l.cantidad; }, 0),
@@ -709,6 +765,8 @@
       // El carrito vive en el cliente. No encolar aplicar() desde la propia cola:
       // esa promesa esperaría a sí misma y bloquearía todas las operaciones.
       lineas = [];
+      sinDescuentoIds = [];
+      descuentosConfirmados = opcionesDescuento();
       totales = { subtotal: "0", descuento: "0", iva: "0", total: "0", iva_pendiente: false };
       limpiarError();
       toast("Venta pausada (" + venta.n + " ítems) · " + venta.hora);
@@ -722,44 +780,42 @@
   }
 
   function recuperarVenta(indice) {
-    var lista = ventasEspera();
-    var venta = lista[indice];
-    if (!venta) return;
-    var continuar = function () {
-      lista.splice(indice, 1);
-      guardarEspera(lista);
-      seleccionado = null;
-      descuentoPct = venta.descuento_pct || "0";
-      descuentoMonto = venta.descuento_monto || "0";
-      notaVenta = venta.nota || "";
-      aplicar(venta.items, function () {
-        toast("Venta recuperada (" + venta.n + " ítems).");
-        enfocarBuscador();
-      });
-    };
-    if (lineas.length) {
-      // Pausa la venta actual y recupera la elegida en un solo paso.
-      var actual = {
-        items: itemsActuales(),
-        nombres: lineas.map(function (l) {
-          return { producto_id: l.producto_id, nombre: l.nombre, cantidad: l.cantidad };
-        }),
-        descuento_pct: descuentoPct,
-        descuento_monto: descuentoMonto,
-        nota: notaVenta,
-        n: lineas.reduce(function (s, l) { return s + l.cantidad; }, 0),
-        hora: new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }),
-        fecha: new Date().toLocaleDateString("es-CL"),
+    cola = cola.then(function () {
+      var lista = ventasEspera();
+      var venta = lista[indice];
+      if (!venta) return;
+      var opciones = {
+        pct: venta.descuento_pct || "0", monto: venta.descuento_monto || "0",
+        general: venta.descuento_general_id || null, omitidos: venta.sin_descuento_ids || []
       };
-      lista.push(actual);
-      guardarEspera(lista);
-      seleccionado = null;
-      limpiarDescuento();
-      notaVenta = "";
-      aplicar([], continuar);
-      return;
-    }
-    continuar();
+      return calcularEnServidor(venta.items, opciones.pct, opciones.monto, opciones.general, opciones.omitidos)
+        .then(function (r) {
+          // No retirar la venta en espera hasta validar y guardar el intercambio.
+          if (lineas.length) {
+            lista.push({
+              items: itemsActuales(),
+              nombres: lineas.map(function (l) { return {producto_id: l.producto_id, nombre: l.nombre, cantidad: l.cantidad}; }),
+              descuento_pct: descuentoPct, descuento_monto: descuentoMonto,
+              descuento_general_id: descuentoGeneralId, sin_descuento_ids: sinDescuentoIds.slice(),
+              nota: notaVenta, n: lineas.reduce(function (s, l) { return s + l.cantidad; }, 0),
+              hora: new Date().toLocaleTimeString("es-CL", {hour: "2-digit", minute: "2-digit"}),
+              fecha: new Date().toLocaleDateString("es-CL")
+            });
+          }
+          lista.splice(indice, 1);
+          guardarEspera(lista);
+          restaurarOpciones(opciones);
+          descuentosConfirmados = opcionesDescuento();
+          lineas = r.lineas;
+          totales = r;
+          seleccionado = null;
+          notaVenta = venta.nota || "";
+          limpiarError();
+          toast("Venta recuperada (" + venta.n + " ítems).");
+        }).catch(function (e) {
+          mostrarError("No se pudo recuperar la venta. " + e.message);
+        }).finally(function () { dibujar(); enfocarBuscador(); });
+    });
   }
 
   function abrirEspera() {
@@ -903,7 +959,10 @@
     });
     var r = { total: total, suma: suma, pendiente: Math.max(0, total - suma),
               vuelto: 0, valido: false, mensaje: "" };
-    if (!pagos.length || hayInvalido) {
+    if (total === 0) {
+      r.valido = facturaCompleta();
+      r.mensaje = r.valido ? "" : "Completa los datos de la factura.";
+    } else if (!pagos.length || hayInvalido) {
       r.mensaje = "Ingresa montos enteros mayores que cero.";
     } else if (otros > total) {
       r.mensaje = "Tarjeta y transferencia no pueden superar el total.";
@@ -1123,6 +1182,9 @@
       item.appendChild(el("span", "t-item-nombre", i.cantidad + "x " + i.nombre));
       item.appendChild(el("span", "t-num", "$" + Number(i.subtotal).toLocaleString("es-CL")));
       t.appendChild(item);
+      if (Number(i.descuento) > 0) {
+        linea(t, "Descuento " + Number(i.descuento_porcentaje) + "%", "−" + dinero(i.descuento), "t-gris");
+      }
     });
 
     t.appendChild(el("div", "t-sep"));
@@ -1250,10 +1312,12 @@
         body: JSON.stringify({
           items: itemsActuales(),
           descuento_pct: descuentoPct,
+          descuento_general_id: descuentoGeneralId,
+          sin_descuento_ids: sinDescuentoIds.slice(),
           descuento_monto: Number(descuentoMonto) > 0 ? descuentoMonto : null,
           nota: notaVenta,
           documento: documentoActual(),
-          pagos: pagos.map(function (p) {
+          pagos: (Number(totales.total) === 0 ? [] : pagos).map(function (p) {
             var pago = { medio: p.medio, monto: Number(p.monto) };
             if (p.medio === "tarjeta") {
               pago.tipo_tarjeta = p.tipo_tarjeta || "";
@@ -1269,6 +1333,8 @@
           elModalCobro.close();
           limpiarError();
           limpiarDescuento();
+          sinDescuentoIds = [];
+          descuentosConfirmados = opcionesDescuento();
           notaVenta = "";
           lineas = [];
           seleccionado = null;
@@ -1343,6 +1409,8 @@
         lineas: lineas.slice(),
         totales: Object.assign({}, totales),
         descuento_pct: descuentoPct,
+        descuento_general_id: descuentoGeneralId,
+        sin_descuento_ids: sinDescuentoIds.slice(),
         descuento_monto: descuentoMonto,
         nota: notaVenta,
         estado: lineas.length ? "activa" : "inactiva",

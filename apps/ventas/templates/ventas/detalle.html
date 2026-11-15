@@ -29,7 +29,7 @@
 
   <table class="pos-tabla">
     <thead>
-      <tr><th>Producto</th><th class="pos-num">Cantidad</th><th class="pos-num">Precio</th><th class="pos-num">Subtotal</th></tr>
+      <tr><th>Producto</th><th class="pos-num">Cantidad</th><th class="pos-num">Precio</th><th class="pos-num">Descuento</th><th class="pos-num">Subtotal</th></tr>
     </thead>
     <tbody>
       {% for d in venta.detalles.all %}
@@ -37,7 +37,8 @@
           <td>{{ d.producto.nombre }} <small class="pos-sku">{{ d.producto.sku }}</small></td>
           <td class="pos-num">{{ d.cantidad }}</td>
           <td class="pos-num">{{ d.precio_unitario|clp }}</td>
-          <td class="pos-num">{{ d.subtotal|clp }}</td>
+          <td class="pos-num">{% if d.descuento %}{{ d.descuento_porcentaje }}% · −{{ d.descuento|clp }}{% else %}—{% endif %}</td>
+          <td class="pos-num">{{ d.total|clp }}</td>
         </tr>
       {% endfor %}
     </tbody>

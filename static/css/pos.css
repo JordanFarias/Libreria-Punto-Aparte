@@ -1426,3 +1426,10 @@ body.pos-page main {
   font-size: 1.6rem;
   font-weight: 800;
 }
+
+/* Selección general y descuentos exactos por fila. */
+.pos-general-label { width: 100%; font-size: .8rem; color: var(--texto-suave); }
+.pos-general-select { width: 100%; padding: .55rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie, #fff); color: inherit; }
+.pos-linea-desc { white-space: normal; display: flex; flex-direction: column; align-items: flex-end; gap: .15rem; }
+.pos-quitar-desc { cursor: pointer; border: 1px solid var(--borde); border-radius: 5px; background: transparent; color: inherit; padding: .15rem .35rem; }
+[data-campo][hidden] { display: none; }

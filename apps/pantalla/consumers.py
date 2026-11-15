@@ -6,13 +6,14 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from apps.usuarios.permisos import ADMIN, VENDEDOR
 from apps.ventas.carrito import armar_lineas, modelo_producto, normalizar_items
+from apps.ventas.descuentos import cotizar
 from apps.ventas.excepciones import (
     CarritoInvalido,
     DescuentoInvalido,
     ReglaPendiente,
     StockInsuficiente,
 )
-from apps.ventas.pricing import calcular_totales, normalizar_monto_descuento, normalizar_porcentaje
+from apps.ventas.pricing import normalizar_monto_descuento, normalizar_porcentaje
 
 from . import servicios
 
@@ -69,6 +70,8 @@ class CajeroConsumer(AsyncJsonWebsocketConsumer):
                 descuento_pct=content.get("descuento_pct", 0),
                 descuento_monto=content.get("descuento_monto"),
                 usuario=self.scope.get("user"),
+                descuento_general_id=content.get("descuento_general_id"),
+                sin_descuento_ids=content.get("sin_descuento_ids"),
             )
         except (CarritoInvalido, StockInsuficiente, ReglaPendiente,
                 DescuentoInvalido) as exc:
@@ -93,7 +96,7 @@ class CajeroConsumer(AsyncJsonWebsocketConsumer):
 
     @database_sync_to_async
     def _armar_payload(self, items, descuento_pct=0, descuento_monto=None,
-                       usuario=None):
+                       usuario=None, descuento_general_id=None, sin_descuento_ids=None):
         cantidades = normalizar_items(items or [])
         if not cantidades:
             return {"tipo": "reposo"}
@@ -116,14 +119,13 @@ class CajeroConsumer(AsyncJsonWebsocketConsumer):
             .order_by("pk")
         }
         lineas = armar_lineas(cantidades, productos)
-        totales = calcular_totales(
-            (linea.subtotal for linea in lineas), pct, descuento_monto=monto
+        lineas, totales = cotizar(
+            lineas, pct, descuento_monto=monto,
+            descuento_general_id=descuento_general_id, sin_descuento_ids=sin_descuento_ids,
         )
         if totales.iva_pendiente:
             raise ReglaPendiente("La regla de IVA aun no esta definida")
 
-        # El descuento se reparte proporcionalmente para mostrarlo por línea.
-        subtotal = totales.subtotal or 1
         return {
             "tipo": "carrito",
             "estado": "activa",
@@ -133,10 +135,10 @@ class CajeroConsumer(AsyncJsonWebsocketConsumer):
                     "foto_url": _url_imagen(linea.producto),
                     "cantidad": linea.cantidad,
                     "precio": int(linea.precio_unitario),
-                    "descuento": int(
-                        totales.descuento * linea.subtotal / subtotal
-                    ),
-                    "subtotal": int(linea.subtotal),
+                    "descuento": int(linea.descuento),
+                    "descuento_porcentaje": str(linea.descuento_porcentaje),
+                    "descuento_nombre": linea.descuento_nombre,
+                    "subtotal": int(linea.total),
                 }
                 for linea in lineas
             ],

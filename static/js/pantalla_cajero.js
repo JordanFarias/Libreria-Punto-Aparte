@@ -65,6 +65,8 @@
         return { producto_id: linea.producto_id, cantidad: linea.cantidad };
       }),
       descuento_pct: detalle.descuento_pct || "0",
+      descuento_general_id: detalle.descuento_general_id || null,
+      sin_descuento_ids: detalle.sin_descuento_ids || [],
     };
     if (detalle.descuento_monto && Number(detalle.descuento_monto) > 0) {
       mensaje.descuento_monto = detalle.descuento_monto;

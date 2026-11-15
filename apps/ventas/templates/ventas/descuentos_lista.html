@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Descuentos · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Inventario{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/inventario.css' %}">{% endblock %}
+{% block contenido %}
+<div class="encabezado encabezado-acciones">
+  <div><h2>Descuentos y reglas automáticas</h2>
+    <p class="texto-suave">Por categoría o marca se aplica la regla de mayor porcentaje a cada producto. Los generales se seleccionan en caja sobre el saldo restante.</p>
+  </div>
+  <a class="btn btn-primario" href="{% url 'inventario:descuento_crear' %}">Crear descuento</a>
+</div>
+<div class="tarjeta tabla-responsive">
+  <table class="tabla-hover">
+    <thead><tr><th>Nombre</th><th>Porcentaje</th><th>Aplicación</th><th>Estado</th><th>Acciones</th></tr></thead>
+    <tbody>
+      {% for d in descuentos %}
+      <tr{% if not d.activo %} class="fila-inactiva"{% endif %}>
+        <td>{{ d.nombre }}</td><td>{{ d.porcentaje }}%</td><td>{{ d.alcance }}</td>
+        <td>{% if d.activo %}Activo{% else %}Inactivo{% endif %}</td>
+        <td>
+          <a class="btn btn-secundario btn-chico" href="{% url 'inventario:descuento_editar' d.pk %}">Editar</a>
+          <form class="accion-en-linea" method="post" action="{% url 'inventario:descuento_toggle' d.pk %}">
+            {% csrf_token %}<button class="btn btn-secundario btn-chico" type="submit">{% if d.activo %}Desactivar{% else %}Activar{% endif %}</button>
+          </form>
+          <form class="accion-en-linea" method="post" action="{% url 'inventario:descuento_eliminar' d.pk %}" data-confirmar-eliminar>
+            {% csrf_token %}<button class="btn btn-peligro btn-chico" type="submit">Eliminar</button>
+          </form>
+        </td>
+      </tr>
+      {% empty %}<tr><td colspan="5">Aún no hay descuentos. Crea el primero para utilizarlo en caja.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/descuentos.js' %}"></script>{% endblock %}

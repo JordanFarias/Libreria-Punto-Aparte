@@ -7,7 +7,7 @@
 {% block body_class %}{% if user.es_admin %}layout-admin {% endif %}pos-page{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/pos.css' %}?v=20261114">
+  <link rel="stylesheet" href="{% static 'css/pos.css' %}?v=20261115-descuentos">
 {% endblock %}
 
 {% block contenido %}
@@ -87,10 +87,17 @@
       </p>
 
       <div class="pos-descuento-fila">
+        <label class="pos-general-label" for="pos-descuento-general">Descuento general</label>
+        <select id="pos-descuento-general" class="pos-general-select">
+          <option value="">Sin descuento general</option>
+          {% for d in descuentos_generales %}
+          <option value="{{ d.pk }}">{{ d.nombre }} · {{ d.porcentaje }}%</option>
+          {% endfor %}
+        </select>
         <input type="hidden" id="pos-descuento-pct" {% if not puede_descontar %}disabled{% endif %}>
         <button type="button" id="pos-btn-descuento" class="pos-btn-descuento"
                 {% if not puede_descontar %}disabled title="Solo un administrador puede aplicar descuentos"{% endif %}>
-          + Añadir descuento
+          + Descuento manual
         </button>
         <span id="pos-chip-descuento" class="pos-chip-descuento" hidden>
           <span id="pos-chip-descuento-texto"></span>
@@ -198,6 +205,7 @@
   <dialog id="pos-modal-descuento" class="pos-modal pos-modal-chico"
           aria-labelledby="pos-desc-titulo">
     <h2 id="pos-desc-titulo">Añadir descuento</h2>
+    <p class="pos-modal-sub">El descuento manual reemplaza la selección general y se aplica después de las reglas automáticas.</p>
     <p class="pos-modal-sub">Aplica <strong>%</strong> sobre el total o un <strong>monto fijo $ CLP</strong>.
       Solo un tipo a la vez; nunca puede dejar el total en negativo.</p>
     <label class="pos-desc-opcion">Porcentaje (%)
@@ -264,6 +272,6 @@
 {% endblock %}
 
 {% block extra_js %}
-  <script src="{% static 'js/pos.js' %}?v=20261114"></script>
-  <script src="{% static 'js/pantalla_cajero.js' %}?v=20261114"></script>
+  <script src="{% static 'js/pos.js' %}?v=20261115-descuentos"></script>
+  <script src="{% static 'js/pantalla_cajero.js' %}?v=20261115-descuentos"></script>
 {% endblock %}

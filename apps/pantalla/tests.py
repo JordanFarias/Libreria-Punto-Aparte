@@ -140,6 +140,8 @@ def test_carrito_publico_solo_datos_de_la_pantalla(vendedor, producto):
                 "cantidad": 2,
                 "precio": 10000,
                 "descuento": 0,
+                "descuento_porcentaje": "0.00",
+                "descuento_nombre": "",
                 "subtotal": 20000,
             }
         ]
@@ -149,6 +151,8 @@ def test_carrito_publico_solo_datos_de_la_pantalla(vendedor, producto):
             "cantidad",
             "precio",
             "descuento",
+            "descuento_porcentaje",
+            "descuento_nombre",
             "subtotal",
         }
         texto = str(mensaje)

@@ -19,6 +19,8 @@
   var estadoTexto = document.getElementById("pv-estado-texto");
   var totalVenta = document.getElementById("total-venta");
   var pvNeto = document.getElementById("pv-neto");
+  var pvSubtotal = document.getElementById("pv-subtotal");
+  var pvDescuento = document.getElementById("pv-descuento");
   var pvIva = document.getElementById("pv-iva");
   var pvPromo = document.getElementById("pv-promo");
   var pvPromoImg = document.getElementById("pv-promo-img");
@@ -271,7 +273,8 @@
       var descuento = document.createElement("span");
       descuento.className = "pantalla-item-descuento";
       var d = Number(item.descuento) || 0;
-      descuento.textContent = d > 0 ? "−" + dinero(d) : "—";
+      descuento.textContent = d > 0 ? Number(item.descuento_porcentaje) + "%\n−" + dinero(d) : "—";
+      descuento.title = item.descuento_nombre || "";
 
       var subtotal = document.createElement("span");
       subtotal.className = "pantalla-item-subtotal";
@@ -292,6 +295,8 @@
     }
 
     pvNeto.textContent = dinero(payload.neto);
+    pvSubtotal.textContent = dinero(payload.subtotal);
+    pvDescuento.textContent = "−" + dinero(payload.descuento);
     pvIva.textContent = dinero(payload.iva);
     totalVenta.textContent = dinero(payload.total);
     mostrar("venta");

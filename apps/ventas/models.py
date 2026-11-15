@@ -1,7 +1,69 @@
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q, Sum
+
+
+class Descuento(models.Model):
+    class Tipo(models.TextChoices):
+        GENERAL = "GENERAL", "General"
+        CATEGORIA = "CATEGORIA", "Categoría"
+        MARCA = "MARCA", "Marca"
+
+    nombre = models.CharField(max_length=150)
+    porcentaje = models.DecimalField(
+        max_digits=5, decimal_places=2,
+        validators=[MinValueValidator(1), MaxValueValidator(100)],
+    )
+    tipo_aplicacion = models.CharField(max_length=9, choices=Tipo.choices)
+    categoria = models.ForeignKey(
+        "inventario.Categoria", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="descuentos",
+    )
+    marca = models.ForeignKey(
+        "inventario.Marca", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="descuentos",
+    )
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["nombre", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(porcentaje__gte=1, porcentaje__lte=100),
+                name="descuento_porcentaje_valido",
+            ),
+            models.CheckConstraint(
+                condition=(Q(tipo_aplicacion="GENERAL", categoria__isnull=True, marca__isnull=True)
+                           | Q(tipo_aplicacion="CATEGORIA", categoria__isnull=False, marca__isnull=True)
+                           | Q(tipo_aplicacion="MARCA", categoria__isnull=True, marca__isnull=False)),
+                name="descuento_alcance_valido",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.tipo_aplicacion == self.Tipo.CATEGORIA and not self.categoria_id:
+            raise ValidationError({"categoria": "Selecciona una categoría."})
+        if self.tipo_aplicacion == self.Tipo.MARCA and not self.marca_id:
+            raise ValidationError({"marca": "Selecciona una marca."})
+        if self.tipo_aplicacion != self.Tipo.CATEGORIA:
+            self.categoria = None
+        if self.tipo_aplicacion != self.Tipo.MARCA:
+            self.marca = None
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def alcance(self):
+        if self.tipo_aplicacion == self.Tipo.CATEGORIA:
+            return f"Categoría: {self.categoria}"
+        if self.tipo_aplicacion == self.Tipo.MARCA:
+            return f"Marca: {self.marca}"
+        return "General"
 
 
 class Venta(models.Model):
@@ -116,6 +178,13 @@ class DetalleVenta(models.Model):
     # después no altera las ventas anteriores.
     precio_unitario = models.DecimalField(max_digits=12, decimal_places=0)
     subtotal = models.DecimalField(max_digits=12, decimal_places=0)
+    descuento = models.DecimalField(max_digits=12, decimal_places=0, default=0)
+    descuento_porcentaje = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    descuento_nombre = models.CharField(max_length=320, blank=True)
+
+    @property
+    def total(self):
+        return self.subtotal - self.descuento
 
     class Meta:
         ordering = ["id"]
@@ -132,6 +201,11 @@ class DetalleVenta(models.Model):
             ),
             models.UniqueConstraint(
                 fields=["venta", "producto"], name="detalle_producto_unico_por_venta"
+            ),
+            models.CheckConstraint(
+                condition=Q(descuento__gte=0, descuento__lte=F("subtotal"))
+                & Q(descuento_porcentaje__gte=0, descuento_porcentaje__lte=100),
+                name="detalle_descuento_valido",
             ),
         ]
 

@@ -122,3 +122,5 @@
 .ajustes-detalle ul { margin: 0.5rem 0 0 1rem; }
 
 .badge-info { background: var(--azul-suave); color: var(--azul); }
+/* Ocultar selectores que no correspondan al alcance del descuento. */
+[data-campo][hidden] { display: none; }

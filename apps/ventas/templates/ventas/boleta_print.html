@@ -53,6 +53,9 @@
           <td>{{ d.cantidad }} x {{ d.producto.nombre }}</td>
           <td class="num">{{ d.subtotal|clp }}</td>
         </tr>
+        {% if d.descuento %}
+        <tr><td>Descuento {{ d.descuento_porcentaje }}%</td><td class="num">−{{ d.descuento|clp }}</td></tr>
+        {% endif %}
       {% endfor %}
     </tbody>
   </table>

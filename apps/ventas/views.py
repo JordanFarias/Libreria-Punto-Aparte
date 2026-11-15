@@ -15,6 +15,7 @@ from apps.usuarios.permisos import ADMIN, VENDEDOR, rol_requerido
 
 from . import integraciones
 from .carrito import buscar_productos, listar_catalogo, validar_items
+from .descuentos import cotizar
 from .excepciones import (
     CarritoInvalido,
     DescuentoInvalido,
@@ -26,8 +27,8 @@ from .excepciones import (
     StockInsuficiente,
     VentaYaAnulada,
 )
-from .models import DetalleVenta, Venta
-from .pricing import calcular_totales, normalizar_monto_descuento, normalizar_porcentaje
+from .models import Descuento, DetalleVenta, Venta
+from .pricing import normalizar_monto_descuento, normalizar_porcentaje
 from .services import anular_venta, crear_venta, es_admin
 
 MENSAJE_DESCUENTO = "Solo un administrador puede aplicar descuentos"
@@ -83,6 +84,9 @@ def pos(request):
         {
             "puede_descontar": es_admin(request.user),
             "categorias": categorias,
+            "descuentos_generales": Descuento.objects.filter(
+                activo=True, tipo_aplicacion=Descuento.Tipo.GENERAL,
+            ),
         },
     )
 
@@ -146,8 +150,10 @@ def api_calcular_carrito(request):
                 and not es_admin(request.user)):
             return _error(MENSAJE_DESCUENTO, 403)
         lineas = validar_items(datos.get("items", []))
-        totales = calcular_totales(
-            (linea.subtotal for linea in lineas), pct, descuento_monto=monto
+        lineas, totales = cotizar(
+            lineas, pct, descuento_monto=monto,
+            descuento_general_id=datos.get("descuento_general_id"),
+            sin_descuento_ids=datos.get("sin_descuento_ids"),
         )
     except StockInsuficiente as exc:
         return _error(str(exc), 409, producto_id=exc.producto_id)
@@ -165,6 +171,11 @@ def api_calcular_carrito(request):
                     "precio_unitario": _dinero(linea.precio_unitario),
                     "subtotal": _dinero(linea.subtotal),
                     "stock": linea.producto.stock_actual,
+                    "descuento": _dinero(linea.descuento),
+                    "descuento_porcentaje": _dinero(linea.descuento_porcentaje),
+                    "descuento_nombre": linea.descuento_nombre,
+                    "descuento_omitido": linea.descuento_omitido,
+                    "total": _dinero(linea.total),
                 }
                 for linea in lineas
             ],
@@ -206,6 +217,10 @@ def _documento_json(venta):
                 "cantidad": d.cantidad,
                 "precio_unitario": _dinero(d.precio_unitario),
                 "subtotal": _dinero(d.subtotal),
+                "descuento": _dinero(d.descuento),
+                "descuento_porcentaje": _dinero(d.descuento_porcentaje),
+                "descuento_nombre": d.descuento_nombre,
+                "total": _dinero(d.total),
             }
             for d in venta.detalles.all()
         ],
@@ -258,6 +273,8 @@ def api_cobrar(request):
             descuento_monto=datos.get("descuento_monto"),
             documento=datos.get("documento"),
             nota=datos.get("nota", ""),
+            descuento_general_id=datos.get("descuento_general_id"),
+            sin_descuento_ids=datos.get("sin_descuento_ids"),
         )
     except StockInsuficiente as exc:
         return _error(str(exc), 409, producto_id=exc.producto_id)

@@ -25,10 +25,18 @@ class LineaCarrito:
     producto: object
     cantidad: int
     precio_unitario: Decimal
+    descuento: Decimal = Decimal("0")
+    descuento_porcentaje: Decimal = Decimal("0")
+    descuento_nombre: str = ""
+    descuento_omitido: bool = False
 
     @property
     def subtotal(self) -> Decimal:
         return self.precio_unitario * self.cantidad
+
+    @property
+    def total(self) -> Decimal:
+        return self.subtotal - self.descuento
 
 
 def buscar_productos(termino):
