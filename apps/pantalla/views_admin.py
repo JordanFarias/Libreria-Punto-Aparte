@@ -7,13 +7,13 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.files.storage import default_storage
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.auditoria.mongo import get_db
-from apps.usuarios.permisos import ADMIN, rol_requerido
 
 from .forms import PromocionForm
 
@@ -105,7 +105,7 @@ def _guardar(coleccion, form, doc=None):
         coleccion.update_one({"_id": doc["_id"]}, {"$set": documento})
 
 
-@rol_requerido(ADMIN)
+@login_required
 @require_GET
 def lista(request):
     promociones = []
@@ -133,7 +133,7 @@ def lista(request):
     )
 
 
-@rol_requerido(ADMIN)
+@login_required
 def crear(request):
     form = PromocionForm(
         request.POST or None,
@@ -171,7 +171,7 @@ def crear(request):
     )
 
 
-@rol_requerido(ADMIN)
+@login_required
 def editar(request, pk):
     db = get_db()
     if db is None:
@@ -215,7 +215,7 @@ def editar(request, pk):
     )
 
 
-@rol_requerido(ADMIN)
+@login_required
 @require_POST
 def toggle(request, pk):
     db = get_db()
@@ -234,7 +234,7 @@ def toggle(request, pk):
     return redirect("pantalla_admin:lista")
 
 
-@rol_requerido(ADMIN)
+@login_required
 @require_POST
 def eliminar(request, pk):
     db = get_db()

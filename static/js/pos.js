@@ -686,34 +686,39 @@
 
   function pausarVenta() {
     if (!lineas.length) return;
-    var venta = {
-      items: itemsActuales(),
-      nombres: lineas.map(function (l) {
-        return { producto_id: l.producto_id, nombre: l.nombre, cantidad: l.cantidad };
-      }),
-      descuento_pct: descuentoPct,
-      descuento_monto: descuentoMonto,
-      nota: notaVenta,
-      n: lineas.reduce(function (s, l) { return s + l.cantidad; }, 0),
-      hora: new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }),
-      fecha: new Date().toLocaleDateString("es-CL"),
-    };
-    var lista = ventasEspera();
-    lista.push(venta);
-    guardarEspera(lista);
-    seleccionado = null;
-    limpiarDescuento();
-    notaVenta = "";
-    cola = cola.then(function () {
-      return aplicar([], function () {
-        toast("Venta pausada (" + venta.n + " ítems) · " + venta.hora);
-        // Avisa a la pantalla del cliente que la venta está en espera.
-        document.dispatchEvent(new CustomEvent("pos:venta-pausada", {
-          detail: { n_items: venta.n, hora: venta.hora },
-        }));
-        enfocarBuscador();
-      });
-    });
+    try {
+      var venta = {
+        items: itemsActuales(),
+        nombres: lineas.map(function (l) {
+          return { producto_id: l.producto_id, nombre: l.nombre, cantidad: l.cantidad };
+        }),
+        descuento_pct: descuentoPct,
+        descuento_monto: descuentoMonto,
+        nota: notaVenta,
+        n: lineas.reduce(function (s, l) { return s + l.cantidad; }, 0),
+        hora: new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }),
+        fecha: new Date().toLocaleDateString("es-CL"),
+      };
+      var lista = ventasEspera();
+      lista.push(venta);
+      // Guardar antes de vaciar: si falla el almacenamiento, conservar el ticket.
+      guardarEspera(lista);
+      seleccionado = null;
+      limpiarDescuento();
+      notaVenta = "";
+      // El carrito vive en el cliente. No encolar aplicar() desde la propia cola:
+      // esa promesa esperaría a sí misma y bloquearía todas las operaciones.
+      lineas = [];
+      totales = { subtotal: "0", descuento: "0", iva: "0", total: "0", iva_pendiente: false };
+      limpiarError();
+      toast("Venta pausada (" + venta.n + " ítems) · " + venta.hora);
+    } catch (e) {
+      mostrarError("No se pudo pausar la venta. " + e.message);
+    } finally {
+      // dibujar actualiza botones, contador y emite el carrito vacío: reposo.
+      dibujar();
+      enfocarBuscador();
+    }
   }
 
   function recuperarVenta(indice) {
@@ -727,11 +732,9 @@
       descuentoPct = venta.descuento_pct || "0";
       descuentoMonto = venta.descuento_monto || "0";
       notaVenta = venta.nota || "";
-      cola = cola.then(function () {
-        return aplicar(venta.items, function () {
-          toast("Venta recuperada (" + venta.n + " ítems).");
-          enfocarBuscador();
-        });
+      aplicar(venta.items, function () {
+        toast("Venta recuperada (" + venta.n + " ítems).");
+        enfocarBuscador();
       });
     };
     if (lineas.length) {
@@ -753,9 +756,7 @@
       seleccionado = null;
       limpiarDescuento();
       notaVenta = "";
-      cola = cola.then(function () {
-        return aplicar([], continuar);
-      });
+      aplicar([], continuar);
       return;
     }
     continuar();
@@ -795,7 +796,9 @@
     elModalEspera.showModal();
   }
 
-  elBtnPausar.addEventListener("click", function () { cola = cola.then(pausarVenta); });
+  elBtnPausar.addEventListener("click", function () {
+    cola = cola.then(pausarVenta).catch(function (e) { mostrarError(e.message); });
+  });
   elBtnEspera.addEventListener("click", abrirEspera);
   document.getElementById("pos-espera-cerrar").addEventListener("click", function () {
     elModalEspera.close();

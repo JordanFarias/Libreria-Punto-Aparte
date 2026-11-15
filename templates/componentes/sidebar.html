@@ -21,6 +21,11 @@
       {% include "componentes/icono.html" with nombre="inventario" %}
     </a>
 
+    <a href="{% url 'pantalla_admin:lista' %}" title="Promociones de Pantalla"
+       class="{% if ns == 'pantalla_admin' %}activo{% endif %}">
+      {% include "componentes/icono.html" with nombre="promociones" %}
+    </a>
+
     {% if user.es_admin %}
       <a href="{% url 'reportes:inicio' %}" title="Reportes"
          class="{% if ns == 'reportes' %}activo{% endif %}">
@@ -94,8 +99,14 @@
       <a href="{% url 'reportes:inventario' %}"
          class="{% if vn == 'reportes:inventario' %}activo{% endif %}">Reporte de Inventario</a>
 
+    {# ---------- Promociones (usuarios autenticados) ---------- #}
+    {% elif ns == 'pantalla_admin' %}
+      <p class="sidebar-subpanel-titulo">Promociones de Pantalla</p>
+      <a href="{% url 'pantalla_admin:lista' %}"
+         class="{% if url_name == 'lista' %}activo{% endif %}">Promociones de Pantalla</a>
+
     {# ---------- Usuarios (admin) ---------- #}
-    {% elif ns == 'usuarios' and vn != 'usuarios:inicio' and vn != 'usuarios:mi_cuenta_password' or ns == 'pantalla' or ns == 'pantalla_admin' %}
+    {% elif ns == 'usuarios' and vn != 'usuarios:inicio' and vn != 'usuarios:mi_cuenta_password' or ns == 'pantalla' %}
       <p class="sidebar-subpanel-titulo">Usuarios</p>
       <a href="{% url 'usuarios:gestion' %}"
          class="{% if vn == 'usuarios:gestion' %}activo{% endif %}">Gestión de Cuentas</a>
