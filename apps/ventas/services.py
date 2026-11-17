@@ -206,6 +206,7 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
             razon_social=documento["razon_social"],
             giro=documento["giro"],
             direccion_receptor=documento["direccion_receptor"],
+            nota=""
         )
         DetalleVenta.objects.bulk_create(
             [
