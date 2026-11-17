@@ -22,31 +22,44 @@ class PromocionForm(forms.Form):
 
     titulo = forms.CharField(
         max_length=120,
-        label="Titulo",
-        widget=forms.TextInput(attrs={"placeholder": "Ej: Promocion vuelta a clases"}),
+        label="Título *",
+        widget=forms.TextInput(attrs={"placeholder": "Ej: 20% de descuento en novelas juveniles"}),
+    )
+    subtitulo = forms.CharField(
+        max_length=200,
+        required=False,
+        label="Subtítulo / Descuento",
+        widget=forms.TextInput(attrs={"placeholder": "Ej: Válido con todo medio de pago"}),
+    )
+    vigencia = forms.CharField(
+        max_length=100,
+        required=False,
+        label="Vigencia",
+        widget=forms.TextInput(attrs={"placeholder": "Ej: Hasta el 30 de noviembre"}),
     )
     tipo_archivo = forms.ChoiceField(
         choices=TIPOS,
         label="Tipo de archivo",
         widget=forms.Select(),
+        initial="imagen",
     )
     archivo = forms.FileField(
         required=False,
-        label="Archivo",
+        label="Banner o Imagen (opcional)",
         widget=forms.ClearableFileInput(attrs={"accept": "image/*,video/*"}),
-        help_text="Imagen de hasta 10 MB o video de hasta 50 MB.",
+        help_text="Imagen opcional (máx 10 MB) para proyectar en el carrusel.",
     )
     duracion_segundos = forms.IntegerField(
         min_value=1,
         max_value=120,
         initial=10,
-        label="Duracion en segundos",
+        label="Duración en segundos",
     )
     orden = forms.IntegerField(
         min_value=0,
         max_value=999,
         initial=1,
-        label="Orden de rotacion",
+        label="Orden de rotación",
     )
     activo = forms.BooleanField(
         required=False,
@@ -60,6 +73,12 @@ class PromocionForm(forms.Form):
 
     def clean_titulo(self):
         return self.cleaned_data["titulo"].strip()
+
+    def clean_subtitulo(self):
+        return (self.cleaned_data.get("subtitulo") or "").strip()
+
+    def clean_vigencia(self):
+        return (self.cleaned_data.get("vigencia") or "").strip()
 
     def clean_archivo(self):
         archivo = self.cleaned_data.get("archivo")

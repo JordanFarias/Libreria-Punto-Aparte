@@ -49,9 +49,31 @@ def publicar(mensaje):
     return _enviar_al_grupo(mensaje)
 
 
-def notificar_venta_finalizada(total):
-    """Avisa a la pantalla del cliente que la venta termino."""
-    return publicar({"tipo": "gracias", "total": int(total)})
+def notificar_venta_finalizada(total, vuelto=None, pagos=None):
+    """Avisa a la pantalla del cliente que la venta termino.
+
+    ``pagos`` es una lista de diccionarios legibles
+    ``{"medio": ..., "monto": ..., "monto_entregado": ...}`` para el resumen
+    del pago; ``vuelto`` es el efectivo devuelto (o ``None``).
+    """
+    datos = {"tipo": "gracias", "total": int(total)}
+    if vuelto is not None:
+        datos["vuelto"] = int(vuelto)
+    if pagos:
+        datos["pagos"] = [
+            {
+                "medio": pago.get("medio", ""),
+                "medio_display": pago.get("medio_display", ""),
+                "monto": int(pago.get("monto") or 0),
+                "monto_entregado": (
+                    int(pago["monto_entregado"])
+                    if pago.get("monto_entregado") not in (None, "")
+                    else None
+                ),
+            }
+            for pago in pagos
+        ]
+    return publicar(datos)
 
 
 def notificar_reposo():

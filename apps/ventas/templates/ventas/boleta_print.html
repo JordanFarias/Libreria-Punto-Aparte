@@ -1,0 +1,94 @@
+{% load static ventas_extras %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Documento #{{ venta.pk }} · Punto Aparte</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: "Courier New", monospace;
+      font-size: 12px; color: #000; background: #888;
+      display: flex; justify-content: center; padding: 1rem;
+    }
+    .ticket {
+      width: 80mm; max-width: 80mm;
+      background: #fff; padding: 4mm;
+    }
+    .ticket h1 { font-size: 14px; text-align: center; text-transform: uppercase; }
+    .ticket p { line-height: 1.5; }
+    .centro { text-align: center; }
+    .sep { border-top: 1px dashed #000; margin: 2mm 0; }
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: 0.5mm 0; vertical-align: top; }
+    .num { text-align: right; white-space: nowrap; }
+    .totales dt { float: left; clear: left; }
+    .totales dd { float: right; }
+    .totales { overflow: hidden; }
+    .grande { font-size: 14px; font-weight: bold; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .ticket { width: 100%; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="ticket">
+  <h1>Librería Punto Aparte</h1>
+  <p class="centro">{{ venta.get_tipo_documento_display }} N° {{ venta.pk }}</p>
+  <p class="centro">{{ venta.creada|date:"d/m/Y H:i" }}</p>
+
+  {% if venta.tipo_documento == "factura" %}
+    <div class="sep"></div>
+    <p><strong>RUT:</strong> {{ venta.rut_receptor }}</p>
+    <p><strong>Razón social:</strong> {{ venta.razon_social }}</p>
+    {% if venta.giro %}<p><strong>Giro:</strong> {{ venta.giro }}</p>{% endif %}
+    {% if venta.direccion_receptor %}<p><strong>Dirección:</strong> {{ venta.direccion_receptor }}</p>{% endif %}
+  {% endif %}
+
+  <div class="sep"></div>
+  <table>
+    <tbody>
+      {% for d in venta.detalles.all %}
+        <tr>
+          <td>{{ d.cantidad }} x {{ d.producto.nombre }}</td>
+          <td class="num">{{ d.subtotal|clp }}</td>
+        </tr>
+        {% if d.descuento %}
+        <tr><td>Descuento {{ d.descuento_porcentaje }}%</td><td class="num">−{{ d.descuento|clp }}</td></tr>
+        {% endif %}
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="sep"></div>
+  <dl class="totales">
+    <dt>Subtotal</dt><dd>{{ venta.subtotal|clp }}</dd>
+    {% if venta.descuento %}<dt>Descuento</dt><dd>-{{ venta.descuento|clp }}</dd>{% endif %}
+    <dt>IVA (19%)</dt><dd>{{ venta.iva|clp }}</dd>
+  </dl>
+  <div class="sep"></div>
+  <dl class="totales">
+    <dt class="grande">Total</dt><dd class="grande">{{ venta.total|clp }}</dd>
+  </dl>
+
+  <div class="sep"></div>
+  <p><strong>Pagos:</strong></p>
+  {% for p in venta.pagos.all %}
+    <p>
+      {{ p.get_medio_display }}{% if p.tipo_tarjeta %} ({{ p.get_tipo_tarjeta_display }}){% endif %}: {{ p.monto|clp }}
+      {% if p.monto_entregado %}· entregado {{ p.monto_entregado|clp }}{% endif %}
+      {% if p.codigo_autorizacion %}· autoriz. {{ p.codigo_autorizacion }}{% endif %}
+    </p>
+  {% endfor %}
+
+  <div class="sep"></div>
+  <p class="centro">Vendedor: {{ venta.vendedor.get_full_name|default:venta.vendedor.username }}</p>
+  <p class="centro">¡Gracias por su compra!</p>
+  {% if venta.esta_anulada %}
+    <div class="sep"></div>
+    <p class="centro grande">*** DOCUMENTO ANULADO ***</p>
+  {% endif %}
+</div>
+<script>window.addEventListener("load", function () { window.print(); });</script>
+</body>
+</html>

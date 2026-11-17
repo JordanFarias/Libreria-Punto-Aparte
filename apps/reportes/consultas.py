@@ -3,15 +3,34 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.db import models
 from django.db.models import Count, F, Sum
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
-from apps.inventario.models import Producto
+from apps.inventario.models import Categoria, Producto
 from apps.ventas.models import DetalleVenta, Pago, Venta
 
 CERO = Decimal("0")
 TOP_PRODUCTOS = 10
+
+# Estados del filtro de inventario.
+ESTADOS_INVENTARIO = ("todos", "bajo", "agotado")
+
+
+@dataclass
+class ReporteInventario:
+    categoria: object
+    estado: str
+    skus_activos: int
+    unidades: int
+    valor_costo: Decimal
+    valor_venta: Decimal
+    stock_critico: int
+    agotados: int
+    productos: list
+    filas: list
+    categorias: list
 
 
 @dataclass
@@ -311,4 +330,72 @@ def construir_reporte(desde, hasta, vendedor=None):
         top_productos=productos[:TOP_PRODUCTOS],
         productos=productos,
         stock_bajo=_productos_stock_bajo(),
+    )
+
+
+def construir_inventario(categoria_id=None, estado=""):
+    """KPIs y tabla de valorización del inventario activo.
+
+    Los KPIs siempre consideran todo el inventario activo; los filtros de
+    categoría y estado se aplican solo a la tabla del reporte.
+    """
+    activos = Producto.objects.filter(activo=True)
+
+    kpis = activos.aggregate(
+        skus=Count("pk"),
+        unidades=Sum("stock_actual"),
+        valor_costo=Sum(
+            F("stock_actual") * F("precio_costo"),
+            output_field=models.DecimalField(max_digits=14, decimal_places=0),
+        ),
+        valor_venta=Sum(
+            F("stock_actual") * F("precio_venta"),
+            output_field=models.DecimalField(max_digits=14, decimal_places=0),
+        ),
+    )
+    stock_critico = activos.filter(
+        stock_actual__gt=0, stock_actual__lte=F("stock_minimo")
+    ).count()
+    agotados = activos.filter(stock_actual=0).count()
+
+    tabla = activos.select_related("categoria", "marca").order_by("nombre")
+    categoria = None
+    if categoria_id and str(categoria_id).isdigit():
+        categoria = Categoria.objects.filter(pk=int(categoria_id)).first()
+        if categoria:
+            tabla = tabla.filter(categoria=categoria)
+
+    if estado == "bajo":
+        tabla = tabla.filter(stock_actual__gt=0, stock_actual__lte=F("stock_minimo"))
+    elif estado == "agotado":
+        tabla = tabla.filter(stock_actual=0)
+
+    filas = [
+        {
+            "sku": p.sku,
+            "nombre": p.nombre,
+            "categoria": p.categoria.nombre if p.categoria_id else "",
+            "marca": p.marca.nombre if p.marca else "",
+            "stock_actual": p.stock_actual,
+            "stock_minimo": p.stock_minimo,
+            "precio_costo": p.precio_costo,
+            "precio_venta": p.precio_venta,
+            "valor_costo": _decimal(p.stock_actual * p.precio_costo),
+            "valor_venta": _decimal(p.stock_actual * p.precio_venta),
+        }
+        for p in tabla
+    ]
+
+    return ReporteInventario(
+        categoria=categoria,
+        estado=estado if estado in ESTADOS_INVENTARIO else "todos",
+        skus_activos=kpis["skus"] or 0,
+        unidades=kpis["unidades"] or 0,
+        valor_costo=_decimal(kpis["valor_costo"]),
+        valor_venta=_decimal(kpis["valor_venta"]),
+        stock_critico=stock_critico,
+        agotados=agotados,
+        productos=tabla,
+        filas=filas,
+        categorias=Categoria.objects.filter(activo=True).order_by("nombre"),
     )

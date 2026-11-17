@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from . import integraciones
 from .carrito import armar_lineas, modelo_producto, normalizar_items
+from .descuentos import cotizar
 from .excepciones import (
     CarritoInvalido,
     MotivoObligatorio,
@@ -16,7 +17,7 @@ from .excepciones import (
     VentaYaAnulada,
 )
 from .models import DetalleVenta, Pago, Venta
-from .pricing import calcular_totales, normalizar_porcentaje
+from .pricing import normalizar_monto_descuento, normalizar_porcentaje
 from .validacion import normalizar_documento
 
 ADMIN = "admin"
@@ -61,6 +62,8 @@ def resolver_pagos(pagos, total):
     Devuelve una lista de ``(medio, monto, monto_entregado | None,
     tipo_tarjeta, codigo_autorizacion)``.
     """
+    if total == 0 and pagos == []:
+        return []
     if not isinstance(pagos, list) or not pagos:
         raise PagoInvalido("Debes registrar al menos un pago")
 
@@ -138,14 +141,17 @@ def _reponer_stock(cantidades):
         )
 
 
-def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None):
+def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
+                descuento_monto=None, nota="", descuento_general_id=None,
+                sin_descuento_ids=None):
     """Registra una venta completa de forma atómica.
 
-    1. Valida la forma del carrito, el porcentaje de descuento y el documento
-       (boleta por defecto; factura exige RUT módulo 11 + datos del receptor).
+    1. Valida la forma del carrito, el descuento (% o monto fijo, excluyentes
+       entre sí) y el documento (boleta por defecto; factura exige RUT
+       módulo 11 + datos del receptor).
     2. Bloquea los productos con ``select_for_update()`` ordenados por ID
        (evita deadlocks) y vuelve a validar existencia, estado y stock.
-    3. Calcula totales y valida pagos (con datos del terminal no integrado).
+    3. Calcula totales (el descuento nunca supera el subtotal) y valida pagos.
     4. Crea Venta, DetalleVenta y Pago, y descuenta el stock.
     Cualquier error revierte todo. La notificación a la pantalla se ejecuta
     solo después del commit.
@@ -155,10 +161,16 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None):
         raise CarritoInvalido("El carrito está vacío")
 
     pct = normalizar_porcentaje(descuento_pct)
-    if pct > 0 and not es_admin(usuario):
+    monto = (
+        normalizar_monto_descuento(descuento_monto)
+        if descuento_monto not in (None, "", 0, "0")
+        else Decimal("0")
+    )
+    if (pct > 0 or monto > 0) and not es_admin(usuario):
         raise SinPermiso("Solo un administrador puede aplicar descuentos")
 
     documento = normalizar_documento(documento)
+    nota = (str(nota) if nota is not None else "").strip()[:280]
 
     with transaction.atomic():
         Producto = modelo_producto()
@@ -170,7 +182,13 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None):
         }
         lineas = armar_lineas(cantidades, bloqueados)  # revalida stock bajo bloqueo
 
-        totales = calcular_totales((linea.subtotal for linea in lineas), pct)
+        lineas, totales = cotizar(
+            lineas,
+            pct,
+            descuento_monto=monto or None,
+            descuento_general_id=descuento_general_id,
+            sin_descuento_ids=sin_descuento_ids,
+        )
         if totales.iva_pendiente:
             raise ReglaPendiente("La regla de IVA aún no está definida")
 
@@ -182,6 +200,7 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None):
             descuento=totales.descuento,
             iva=totales.iva,
             total=totales.total,
+            nota=nota,
             tipo_documento=documento["tipo_documento"],
             rut_receptor=documento["rut_receptor"],
             razon_social=documento["razon_social"],
@@ -197,6 +216,9 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None):
                     cantidad=linea.cantidad,
                     precio_unitario=linea.precio_unitario,
                     subtotal=linea.subtotal,
+                    descuento=linea.descuento,
+                    descuento_porcentaje=linea.descuento_porcentaje,
+                    descuento_nombre=linea.descuento_nombre,
                 )
                 for linea in lineas
             ]
@@ -217,14 +239,38 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None):
         _descontar_stock(cantidades)
 
         total = venta.total
-        transaction.on_commit(lambda: integraciones.notificar_venta_finalizada(total))
+        vuelto = venta.vuelto
+        pagos = [
+            {
+                "medio": medio,
+                "medio_display": Pago.Medio(medio).label,
+                "monto": monto,
+                "monto_entregado": entregado,
+            }
+            for medio, monto, entregado, _, _ in pagos_resueltos
+        ]
+        transaction.on_commit(
+            lambda: integraciones.notificar_venta_finalizada(
+                total, vuelto=vuelto, pagos=pagos
+            )
+        )
     return venta
 
 
-def anular_venta(venta, usuario, motivo):
-    """Anula por completo una venta y repone su stock, de forma atómica."""
-    if not es_admin(usuario):
-        raise SinPermiso("Solo un administrador puede anular ventas")
+def anular_venta(venta, usuario, motivo, autorizador=None):
+    """Anula por completo una venta y repone su stock, de forma atómica.
+
+    Permitido para administradores directamente, o para vendedores si se suministra un
+    administrador autorizador verificado.
+    """
+    admin_responsable = None
+    if es_admin(usuario):
+        admin_responsable = usuario
+    elif autorizador and es_admin(autorizador):
+        admin_responsable = autorizador
+    else:
+        raise SinPermiso("Solo un administrador (o vendedor con autorización de Administrador) puede anular ventas")
+
     motivo = (motivo or "").strip()
     if not motivo:
         raise MotivoObligatorio("El motivo de la anulación es obligatorio")
@@ -256,7 +302,12 @@ def anular_venta(venta, usuario, motivo):
             update_fields=["estado", "motivo_anulacion", "fecha_anulacion", "anulada_por"]
         )
 
-        datos = {"venta_id": venta.pk, "total": str(venta.total), "motivo": motivo}
+        datos = {
+            "venta_id": venta.pk,
+            "total": str(venta.total),
+            "motivo": motivo,
+            "autorizado_por": admin_responsable.username if admin_responsable != usuario else None,
+        }
         transaction.on_commit(
             lambda: integraciones.registrar_auditoria("venta_anulada", usuario, datos)
         )

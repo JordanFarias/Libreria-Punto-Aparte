@@ -348,8 +348,8 @@ def test_reset_password_debil_rechazada(client, admin, vendedor):
     assert "nueva_password" in r.context["form"].errors
 
 
-def test_cambio_propia_password(client, vendedor):
-    client.force_login(vendedor)
+def test_cambio_propia_password(client, admin):
+    client.force_login(admin)
     nueva = "MiClaveNueva2026#"
     r = client.post(
         reverse("usuarios:mi_cuenta_password"),
@@ -360,12 +360,12 @@ def test_cambio_propia_password(client, vendedor):
         },
     )
     assert r.status_code == 302
-    vendedor.refresh_from_db()
-    assert vendedor.check_password(nueva)
+    admin.refresh_from_db()
+    assert admin.check_password(nueva)
 
 
-def test_cambio_propia_password_antigua_mal(client, vendedor):
-    client.force_login(vendedor)
+def test_cambio_propia_password_antigua_mal(client, admin):
+    client.force_login(admin)
     r = client.post(
         reverse("usuarios:mi_cuenta_password"),
         {
@@ -376,6 +376,12 @@ def test_cambio_propia_password_antigua_mal(client, vendedor):
     )
     assert r.status_code == 200
     assert "old_password" in r.context["form"].errors
+
+
+def test_vendedor_no_puede_cambiar_password(client, vendedor):
+    client.force_login(vendedor)
+    r = client.get(reverse("usuarios:mi_cuenta_password"))
+    assert r.status_code == 302
 
 
 def test_mi_cuenta_requiere_sesion(client):
@@ -455,3 +461,42 @@ def test_lista_muestra_boton_eliminar_y_modal(client, admin, vendedor):
     assert 'name="csrfmiddlewaretoken"' in html
     # La búsqueda ya no autocompleta con el historial del navegador.
     assert 'autocomplete="off"' in html
+
+
+# ==========================================================
+# Navegación lateral de dos niveles (rail + sub-panel)
+# ==========================================================
+
+
+def test_admin_ve_sidebar_completa(client, admin):
+    client.force_login(admin)
+    html = client.get(reverse("usuarios:inicio")).content.decode()
+    assert "sidebar-rail" in html
+    assert "sidebar-subpanel" in html
+    assert "Resumen / Dashboard" in html
+    assert 'title="Reportes"' in html
+    assert 'title="Usuarios"' in html
+    assert 'title="Auditoría"' in html
+
+
+def test_vendedor_sidebar_filtrada(client, vendedor):
+    client.force_login(vendedor)
+    html = client.get(reverse("usuarios:inicio")).content.decode()
+    assert "sidebar-rail" in html
+    assert 'title="Reportes"' not in html
+    assert 'title="Usuarios"' not in html
+    assert 'title="Auditoría"' not in html
+
+
+def test_subpanel_inventario_muestra_ajustes_precios(client, admin):
+    client.force_login(admin)
+    html = client.get(reverse("inventario:inicio")).content.decode()
+    assert "Ajustes de Precios" in html
+    assert reverse("inventario:precios") in html
+
+
+def test_pos_marca_body_para_colapsar_subpanel(client, admin):
+    client.force_login(admin)
+    html = client.get(reverse("ventas:pos")).content.decode()
+    # En el POS el body queda marcado para colapsar el sub-panel por CSS.
+    assert "pos-page" in html

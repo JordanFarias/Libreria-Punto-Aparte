@@ -47,11 +47,20 @@ def test_el_vendedor_es_el_usuario_autenticado(reglas_iva, cliente_vendedor, ven
 def test_notifica_la_venta_tras_el_commit(reglas_iva, monkeypatch, cliente_vendedor, crear_producto,
                                           django_capture_on_commit_callbacks):
     avisos = []
-    monkeypatch.setattr(integraciones, "notificar_venta_finalizada", avisos.append)
+    monkeypatch.setattr(
+        integraciones,
+        "notificar_venta_finalizada",
+        lambda total, vuelto=None, pagos=None: avisos.append(
+            {"total": total, "vuelto": vuelto, "pagos": pagos}
+        ),
+    )
     p = crear_producto(precio=10000, stock=5)
     with django_capture_on_commit_callbacks(execute=True):
-        cobrar(cliente_vendedor, [{"producto_id": p.pk, "cantidad": 1}], [{"medio": "tarjeta", "monto": 10000}])
-    assert [str(a) for a in avisos] == ["10000"]
+        cobrar(cliente_vendedor, [{"producto_id": p.pk, "cantidad": 1}], [{"medio": "efectivo", "monto": 20000}])
+    assert len(avisos) == 1
+    aviso = avisos[0]
+    assert aviso["total"] == 10000 and aviso["vuelto"] == 10000
+    assert aviso["pagos"][0]["medio"] == "efectivo"
 
 
 def test_exige_login_csrf_y_post(reglas_iva, client, vendedor):
@@ -102,6 +111,44 @@ def test_descuento_fuera_de_rango_400(reglas_iva, cliente_admin, crear_producto)
     p = crear_producto(stock=5)
     r = cobrar(cliente_admin, [{"producto_id": p.pk, "cantidad": 1}],
                [{"medio": "efectivo", "monto": 10000}], descuento_pct="150")
+    assert r.status_code == 400 and Venta.objects.count() == 0
+
+
+# ------------------------------------------------------- descuento por monto
+
+def test_descuento_monto_admin(reglas_iva, cliente_admin, crear_producto):
+    p = crear_producto(precio=10000, stock=5)
+    items = [{"producto_id": p.pk, "cantidad": 1}]
+    r = cobrar(cliente_admin, items, [{"medio": "efectivo", "monto": 8500}],
+               descuento_monto="1500", nota="Cliente frecuente")
+    d = r.json()
+    assert r.status_code == 201
+    assert (d["subtotal"], d["descuento"], d["total"]) == ("10000", "1500", "8500")
+    assert d["nota"] == "Cliente frecuente"
+    venta = Venta.objects.get(pk=d["venta_id"])
+    assert venta.nota == "Cliente frecuente"
+    assert str(venta.descuento) == "1500"
+
+
+def test_descuento_monto_vendedor_403(reglas_iva, cliente_vendedor, crear_producto):
+    p = crear_producto(precio=10000, stock=5)
+    r = cobrar(cliente_vendedor, [{"producto_id": p.pk, "cantidad": 1}],
+               [{"medio": "efectivo", "monto": 10000}], descuento_monto="500")
+    assert r.status_code == 403 and Venta.objects.count() == 0
+
+
+def test_descuento_monto_supera_subtotal_400(reglas_iva, cliente_admin, crear_producto):
+    p = crear_producto(precio=10000, stock=5)
+    r = cobrar(cliente_admin, [{"producto_id": p.pk, "cantidad": 1}],
+               [{"medio": "efectivo", "monto": 10000}], descuento_monto="10001")
+    assert r.status_code == 400 and Venta.objects.count() == 0
+
+
+def test_pct_y_monto_juntos_400(reglas_iva, cliente_admin, crear_producto):
+    p = crear_producto(precio=10000, stock=5)
+    r = cobrar(cliente_admin, [{"producto_id": p.pk, "cantidad": 1}],
+               [{"medio": "efectivo", "monto": 10000}],
+               descuento_pct="10", descuento_monto="500")
     assert r.status_code == 400 and Venta.objects.count() == 0
 
 

@@ -49,6 +49,16 @@ def _datos_admin():
     """
     activos = Usuario.objects.filter(is_active=True)
     resumen = resumen_dia()
+
+    promos_activas_count = 0
+    try:
+        from apps.auditoria.mongo import get_db
+        db = get_db()
+        if db is not None:
+            promos_activas_count = db.promociones_pantalla.count_documents({"activo": True})
+    except Exception:
+        promos_activas_count = 0
+
     return {
         "usuarios_admin": activos.filter(rol=Usuario.Rol.ADMIN).count(),
         "usuarios_vendedor": activos.filter(rol=Usuario.Rol.VENDEDOR).count(),
@@ -56,7 +66,7 @@ def _datos_admin():
             activo=True, stock_actual__lte=F("stock_minimo")
         ).count(),
         "ventas_dia": resumen["total"],
-        "promociones_activas": None,
+        "promociones_activas": promos_activas_count,
         "transacciones_turno": resumen["cantidad"],
     }
 
@@ -336,11 +346,24 @@ class UsuarioResetearPasswordVista(RolRequeridoMixin, FormView):
 
 
 class CambiarMiPasswordVista(LoginRequiredMixin, FormView):
-    """Permite a cualquier usuario autenticado (cajero o admin) cambiar su contraseña."""
+    """Permite al administrador cambiar su contraseña personal.
+
+    Para el rol Vendedor, el cambio de contraseña está bloqueado: solo el Administrador
+    puede cambiar contraseñas desde la Gestión de Usuarios.
+    """
 
     template_name = "usuarios/mi_cuenta_password.html"
     form_class = FormularioCambiarMiPassword
     success_url = reverse_lazy("usuarios:inicio")
+
+    def dispatch(self, request, *args, **kwargs):
+        if not getattr(request.user, "es_admin", False):
+            messages.error(
+                request,
+                "No tienes permisos para cambiar tu contraseña. Contacta al Administrador.",
+            )
+            return redirect("usuarios:inicio")
+        return super().dispatch(request, *args, **kwargs)
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()

@@ -284,9 +284,10 @@ body.pos-page main {
 
 .pos-linea {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.3rem 0.5rem;
-  padding: 0.55rem 0.6rem;
+  grid-template-columns: minmax(0, 1fr) 108px 65px 45px 72px;
+  gap: 6px;
+  align-items: center;
+  padding: 0.5rem 0.6rem;
   border: 1px solid var(--borde);
   border-radius: 10px;
   background: var(--campo);
@@ -297,11 +298,16 @@ body.pos-page main {
   font-weight: 600;
   font-size: 0.88rem;
   line-height: 1.3;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
-.pos-linea-precio {
+.pos-linea-precio,
+.pos-linea-desc {
   color: var(--texto-suave);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .pos-linea-controles {
@@ -312,26 +318,27 @@ body.pos-page main {
 }
 
 .pos-linea-controles input {
-  width: 3.2rem;
-  min-height: 34px;
-  padding: .25rem .35rem;
+  width: 2.2rem;
+  min-height: 32px;
+  padding: .2rem;
   border: 1px solid var(--borde);
   border-radius: 7px;
   background: #fff;
   color: var(--texto);
   text-align: center;
   font: inherit;
+  font-size: 0.85rem;
 }
 
 .pos-btn-cant {
-  width: 30px;
-  min-height: 34px;
+  width: 26px;
+  min-height: 32px;
   padding: 0;
   border: 1px solid var(--borde);
   border-radius: 7px;
   background: #fff;
   color: var(--azul);
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
@@ -349,12 +356,17 @@ body.pos-page main {
 
 .pos-quitar {
   border: 0;
-  border-radius: 8px;
-  padding: .35rem .55rem;
+  border-radius: 7px;
+  padding: 0;
+  width: 26px;
+  min-height: 32px;
   background: var(--rojo-suave);
   color: #a52121;
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .pos-quitar:hover { background: #f8dada; }
@@ -491,7 +503,7 @@ body.pos-page main {
 
 /* ---------- Modales ---------- */
 .pos-modal {
-  width: min(560px, calc(100vw - 2rem));
+  width: min(580px, calc(100vw - 2rem));
   max-width: none;
   max-height: calc(100vh - 4rem);
   overflow-y: auto;
@@ -510,15 +522,98 @@ body.pos-page main {
 
 .pos-modal h2 { margin: 0 0 1rem; color: var(--azul); }
 
-.pos-modal-total {
-  padding: 1rem;
+.pos-modal-total-banner {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
   border-radius: 12px;
-  background: var(--azul-suave);
-  color: var(--azul);
-  font-size: 1rem;
+  background: var(--azul);
+  color: #fff;
+  margin-bottom: 1.2rem;
 }
 
-.pos-modal-total strong { font-size: 1.4rem; }
+.pos-modal-total-sub {
+  font-size: 1rem;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.pos-modal-total-destacado {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+/* Tabs grandes para selección de medio de pago */
+.pos-medios-seleccion {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.pos-medio-tab {
+  cursor: pointer;
+}
+
+.pos-medio-tab input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pos-medio-tab-cuerpo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.75rem 0.5rem;
+  border: 2px solid var(--borde);
+  border-radius: 12px;
+  background: var(--campo);
+  color: var(--texto);
+  transition: all 0.15s ease;
+  min-height: 72px;
+  text-align: center;
+}
+
+.pos-medio-tab-icono {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pos-medio-tab-icono .icono {
+  width: 24px;
+  height: 24px;
+}
+
+.pos-medio-tab-texto {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.pos-medio-tab input:checked + .pos-medio-tab-cuerpo {
+  border-color: var(--azul);
+  background: var(--azul-suave);
+  color: var(--azul);
+  box-shadow: 0 0 0 2px rgba(11, 58, 117, 0.2);
+}
+
+.pos-pagos-mas-fila {
+  display: flex;
+  margin-bottom: 1rem;
+}
+
+.pos-pagos-mas-fila button {
+  width: 100%;
+  font-size: 0.85rem;
+}
 
 /* Selector de documento (boleta / factura) */
 .pos-doc {
@@ -914,7 +1009,16 @@ body.pos-page main {
   font-weight: 600;
 }
 
-.hv-filtros input,
+.hv-filtros label.hv-label-checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  min-height: 40px;
+  user-select: none;
+}
+
+.hv-filtros input:not([type="checkbox"]),
 .hv-filtros select {
   min-height: 40px;
   padding: .45rem .65rem;
@@ -923,6 +1027,15 @@ body.pos-page main {
   background: var(--campo);
   color: var(--texto);
   font: inherit;
+}
+
+.hv-filtros input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--azul);
 }
 
 .hv-filtros button,
@@ -997,6 +1110,14 @@ body.pos-page main {
   color: var(--texto-suave);
   font-size: .88rem;
 }
+
+.hv-enlace {
+  color: var(--azul);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.hv-enlace:hover { text-decoration: underline; }
 
 .hv-paginas a,
 .hv > p a {
@@ -1085,3 +1206,230 @@ body.pos-page main {
   background: var(--ok-suave);
   color: var(--ok);
 }
+
+/* ==========================================================
+   POS v2: ticket con columnas, descuento %/$, nota, pausa
+   ========================================================== */
+.pos-ticket-cab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 108px 65px 45px 72px;
+  gap: 6px;
+  align-items: center;
+  padding: 0.35rem 0.75rem;
+  border-bottom: 2px solid var(--borde);
+  color: var(--texto-suave);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pos-ticket-cab span:nth-child(n+3),
+.pos-linea-precio,
+.pos-linea-desc,
+.pos-linea-sub { text-align: right; }
+
+.pos-ticket-cab span:nth-child(3) { text-align: right; }
+.pos-ticket-cab span:nth-child(4) { text-align: right; }
+.pos-ticket-cab span:nth-child(5) { text-align: right; }
+
+.pos-descuento-fila {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.pos-btn-descuento {
+  padding: 0.5rem 0.9rem;
+  border: 1.5px dashed var(--azul);
+  border-radius: 9px;
+  background: var(--azul-suave);
+  color: var(--azul);
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.pos-btn-descuento:hover { background: var(--azul); color: #fff; border-style: solid; }
+.pos-btn-descuento:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.pos-chip-descuento {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 999px;
+  background: var(--ok-suave, #E7F6EC);
+  color: var(--ok, #15803D);
+  font-weight: 700;
+  font-size: 0.85rem;
+  min-height: 32px;
+  box-sizing: border-box;
+}
+
+.pos-chip-descuento button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.12);
+  color: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+}
+
+.pos-nota {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.6rem 0;
+  color: var(--texto-suave);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.pos-nota input {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--texto);
+}
+
+/* Acciones superiores de la barra (pausar / espera / historial) */
+.pos-barra-acciones {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.pos-btn-espera {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.8rem;
+  border: 0;
+  border-radius: 9px;
+  background: #B45309;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.pos-btn-espera:hover { background: #92400E; }
+
+.pos-chip-espera {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #B45309;
+  font-size: 0.78rem;
+}
+
+/* Diálogo chico (descuento / ventas en espera) */
+.pos-modal-chico { width: min(440px, calc(100vw - 2rem)); }
+
+.pos-modal-sub {
+  margin: -0.4rem 0 1rem;
+  color: var(--texto-suave);
+  font-size: 0.88rem;
+}
+
+.pos-desc-opcion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.9rem;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.pos-desc-opcion input {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  font: inherit;
+}
+
+/* Lista de ventas en espera */
+.pos-espera-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.pos-espera-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.35rem 0.6rem;
+  align-items: center;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  background: var(--campo);
+}
+
+.pos-espera-n-i { font-weight: 800; color: var(--azul); }
+.pos-espera-info { color: var(--texto-suave); font-size: 0.8rem; }
+.pos-espera-nombres {
+  grid-column: 1 / 3;
+  color: var(--texto);
+  font-size: 0.82rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pos-espera-acciones { display: flex; gap: 0.4rem; }
+
+.pos-espera-acciones .pos-btn-recuperar {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.82rem;
+}
+
+.pos-espera-acciones .pos-btn-peligro { padding: 0.4rem 0.7rem; font-size: 0.82rem; }
+
+/* Portada en las tarjetas del catálogo */
+.pos-card-portada {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 110px;
+  border-radius: 8px;
+  background: var(--azul-suave);
+  overflow: hidden;
+}
+
+.pos-card-portada img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pos-card-inicial {
+  color: var(--azul);
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+/* Selección general y descuentos exactos por fila. */
+.pos-general-label { width: 100%; font-size: .8rem; color: var(--texto-suave); }
+.pos-general-select { width: 100%; padding: .55rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie, #fff); color: inherit; }
+.pos-linea-desc { white-space: normal; display: flex; flex-direction: column; align-items: flex-end; gap: .15rem; }
+.pos-quitar-desc { cursor: pointer; border: 1px solid var(--borde); border-radius: 5px; background: transparent; color: inherit; padding: .15rem .35rem; }
+[data-campo][hidden] { display: none; }

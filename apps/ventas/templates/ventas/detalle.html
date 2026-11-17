@@ -2,9 +2,10 @@
 {% load static ventas_extras %}
 
 {% block titulo %}Venta #{{ venta.pk }} · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Punto de Venta{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/pos.css' %}">
+  <link rel="stylesheet" href="{% static 'css/pos.css' %}?v=20261113">
 {% endblock %}
 
 {% block contenido %}
@@ -28,7 +29,7 @@
 
   <table class="pos-tabla">
     <thead>
-      <tr><th>Producto</th><th class="pos-num">Cantidad</th><th class="pos-num">Precio</th><th class="pos-num">Subtotal</th></tr>
+      <tr><th>Producto</th><th class="pos-num">Cantidad</th><th class="pos-num">Precio</th><th class="pos-num">Descuento</th><th class="pos-num">Subtotal</th></tr>
     </thead>
     <tbody>
       {% for d in venta.detalles.all %}
@@ -36,7 +37,8 @@
           <td>{{ d.producto.nombre }} <small class="pos-sku">{{ d.producto.sku }}</small></td>
           <td class="pos-num">{{ d.cantidad }}</td>
           <td class="pos-num">{{ d.precio_unitario|clp }}</td>
-          <td class="pos-num">{{ d.subtotal|clp }}</td>
+          <td class="pos-num">{% if d.descuento %}{{ d.descuento_porcentaje }}% · −{{ d.descuento|clp }}{% else %}—{% endif %}</td>
+          <td class="pos-num">{{ d.total|clp }}</td>
         </tr>
       {% endfor %}
     </tbody>
@@ -61,14 +63,45 @@
     </dl>
   </div>
 
-  {% if es_admin and not venta.esta_anulada %}
-    <form method="post" action="{% url 'ventas:anular' venta.pk %}" class="hv-anular" autocomplete="off"
-          onsubmit="return confirm('¿Anular la venta completa? Se repondrá el stock y no se puede deshacer.');">
-      {% csrf_token %}
-      <label for="motivo">Motivo de la anulación (obligatorio)</label>
-      <textarea id="motivo" name="motivo" rows="2" required></textarea>
-      <button type="submit" class="pos-btn-peligro">Anular venta</button>
-    </form>
+  {% if not venta.esta_anulada %}
+    <div class="tarjeta" style="margin-top: 1.5rem; border: 1px solid #F5B5B5; background: #FFF5F5;">
+      <h3 style="color: #B71C1C; margin-top: 0;">Anular Venta / Nota de Crédito</h3>
+      <p class="texto-suave">
+        Esta acción cancela la venta, devuelve todos los artículos al stock disponible y genera el registro en Auditoría.
+        {% if not es_admin %}<br><strong>Requiere autorización con clave de Administrador.</strong>{% endif %}
+      </p>
+      <form method="post" action="{% url 'ventas:anular' venta.pk %}" class="hv-anular" autocomplete="off"
+            onsubmit="return confirm('¿Confirmas la anulación de esta venta? El stock será devuelto inmediatamente.');">
+        {% csrf_token %}
+        <div style="display: grid; gap: 0.75rem; max-width: 500px;">
+          <div>
+            <label for="motivo_predefinido"><strong>Motivo principal *</strong></label>
+            <select id="motivo_predefinido" name="motivo_predefinido" required style="width: 100%; min-height: 38px; border-radius: 8px; border: 1px solid var(--borde); padding: 0.4rem;">
+              <option value="Error de cobro">Error de cobro</option>
+              <option value="Devolución cliente">Devolución cliente</option>
+              <option value="Producto defectuoso">Producto defectuoso</option>
+              <option value="Otro">Otro motivo</option>
+            </select>
+          </div>
+          <div>
+            <label for="motivo"><strong>Detalle / Observación adicional *</strong></label>
+            <textarea id="motivo" name="motivo" rows="2" required placeholder="Describe brevemente el caso..." style="width: 100%; border-radius: 8px; border: 1px solid var(--borde); padding: 0.5rem;"></textarea>
+          </div>
+          {% if not es_admin %}
+          <div style="background: #fff; padding: 0.75rem; border-radius: 8px; border: 1px dashed var(--azul);">
+            <p style="font-size: 0.82rem; font-weight: 600; margin: 0 0 0.5rem; color: var(--azul);">Autorización de Administrador:</p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+              <input type="text" name="admin_usuario" placeholder="Usuario admin" required style="min-height: 36px; padding: 0.35rem 0.5rem; border-radius: 6px; border: 1px solid var(--borde);">
+              <input type="password" name="admin_password" placeholder="Contraseña admin" required style="min-height: 36px; padding: 0.35rem 0.5rem; border-radius: 6px; border: 1px solid var(--borde);">
+            </div>
+          </div>
+          {% endif %}
+          <div>
+            <button type="submit" class="btn btn-peligro">Anular Venta / Nota de Crédito</button>
+          </div>
+        </div>
+      </form>
+    </div>
   {% endif %}
 
   <p><a href="{% url 'ventas:historial' %}">← Volver al historial</a></p>

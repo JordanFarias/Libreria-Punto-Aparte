@@ -2,11 +2,12 @@
 {% load static %}
 
 {% block titulo %}Punto de venta · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Punto de Venta{% endblock %}
 
 {% block body_class %}{% if user.es_admin %}layout-admin {% endif %}pos-page{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/pos.css' %}">
+  <link rel="stylesheet" href="{% static 'css/pos.css' %}?v=20261115-descuentos">
 {% endblock %}
 
 {% block contenido %}
@@ -15,7 +16,8 @@
          data-url-calcular="{% url 'ventas:api_calcular_carrito' %}"
          data-url-cobrar="{% url 'ventas:api_cobrar' %}"
          data-url-historial="{% url 'ventas:api_historial_hoy' %}"
-         data-url-boleta="{% url 'ventas:api_boleta' pk=0 %}">
+         data-url-boleta="{% url 'ventas:api_boleta' pk=0 %}"
+         data-puede-descontar="{% if puede_descontar %}1{% endif %}">
   {% csrf_token %}
 
   {# ================= PANEL IZQUIERDO (65%): búsqueda + grilla ================= #}
@@ -23,7 +25,7 @@
     <header class="pos-barra">
       <div class="pos-buscador">
         <input id="pos-buscador" type="text" autocomplete="off" autofocus
-               placeholder="Escanea el ISBN / código de barras o busca por título o autor  ·  F2">
+               placeholder="Escanea el ISBN / código de barras o busca · F2 / Ctrl+K">
         <ul id="pos-sugerencias" class="pos-sugerencias" role="listbox" hidden></ul>
       </div>
       <div id="pos-categorias" class="pos-categorias" aria-label="Filtro por categoría">
@@ -32,9 +34,19 @@
           <button type="button" class="pos-cat" data-categoria="{{ c.pk }}">{{ c.nombre }}</button>
         {% endfor %}
       </div>
-      <button type="button" id="pos-btn-historial" class="pos-btn-sec">
-        Historial del día
-      </button>
+      <div class="pos-barra-acciones">
+        <button type="button" id="pos-btn-espera" class="pos-btn-espera" hidden
+                title="Recuperar una venta en espera">
+          Ventas en espera <span id="pos-espera-n" class="pos-chip-espera">0</span>
+        </button>
+        <button type="button" id="pos-btn-pausar" class="pos-btn-sec" disabled
+                title="Pausar la venta actual para atender a otro cliente">
+          Pausar venta
+        </button>
+        <button type="button" id="pos-btn-historial" class="pos-btn-sec">
+          Historial del día
+        </button>
+      </div>
     </header>
 
     <div id="pos-error" class="pos-error" role="alert" hidden></div>
@@ -47,9 +59,13 @@
   {# ================= PANEL DERECHO (35%): carrito / ticket ================= #}
   <aside class="pos-derecha" aria-label="Carrito de la venta">
     <header class="pos-carrito-cab">
-      <h2>Carrito</h2>
+      <h2>Ticket actual</h2>
       <span id="pos-carrito-n" class="pos-chip">0 ítems</span>
     </header>
+
+    <div class="pos-ticket-cab" aria-hidden="true">
+      <span>Artículo</span><span>Cant.</span><span>Precio</span><span>Desc.</span><span>Subtotal</span>
+    </div>
 
     <div id="pos-carrito" class="pos-carrito">
       <p class="pos-carrito-vacio">Sin productos. Escanea o busca para agregar.</p>
@@ -57,28 +73,49 @@
 
     <footer class="pos-pie">
       <dl class="pos-totales">
+        <dt>Subtotal</dt><dd id="pos-subtotal">$0</dd>
+        <dt>Descuento</dt><dd id="pos-descuento">$0</dd>
         <dt>Neto</dt><dd id="pos-neto">$0</dd>
         <dt>IVA (19%)</dt><dd id="pos-iva">$0</dd>
       </dl>
       <div class="pos-total-caja">
-        <span class="pos-total-et">Total</span>
+        <span class="pos-total-et">Total a pagar</span>
         <strong id="pos-total" class="pos-total">$0</strong>
       </div>
       <p class="pos-aviso" id="pos-aviso-iva" hidden>
         La regla de IVA aún no está definida; el total no se puede calcular.
       </p>
-      <label class="pos-descuento"{% if not puede_descontar %} title="Solo un administrador puede aplicar descuentos"{% endif %}>
-        Descuento (%)
-        <input id="pos-descuento-pct" type="number" min="0" max="100" step="0.01" value="0"
-               inputmode="decimal"{% if not puede_descontar %} disabled{% endif %}>
+
+      <div class="pos-descuento-fila">
+        <label class="pos-general-label" for="pos-descuento-general">Descuento general</label>
+        <select id="pos-descuento-general" class="pos-general-select">
+          <option value="">Sin descuento general</option>
+          {% for d in descuentos_generales %}
+          <option value="{{ d.pk }}">{{ d.nombre }} · {{ d.porcentaje }}%</option>
+          {% endfor %}
+        </select>
+        <input type="hidden" id="pos-descuento-pct" {% if not puede_descontar %}disabled{% endif %}>
+        <button type="button" id="pos-btn-descuento" class="pos-btn-descuento"
+                {% if not puede_descontar %}disabled title="Solo un administrador puede aplicar descuentos"{% endif %}>
+          + Descuento manual
+        </button>
+        <span id="pos-chip-descuento" class="pos-chip-descuento" hidden>
+          <span id="pos-chip-descuento-texto"></span>
+          <button type="button" id="pos-chip-descuento-x" aria-label="Quitar descuento">✕</button>
+        </span>
+      </div>
+      <label class="pos-nota">Nota de venta
+        <input id="pos-nota" type="text" maxlength="280" autocomplete="off"
+               placeholder="Ej: entregar en mesa de regalos">
       </label>
+
       <div class="pos-pie-botones">
-        <button id="pos-cobrar" type="button" class="pos-btn-cobrar" disabled>[F4] COBRAR</button>
+        <button id="pos-cobrar" type="button" class="pos-btn-cobrar" disabled>[F4] PAGAR</button>
         <button id="pos-cancelar-venta" type="button" class="pos-btn-peligro" disabled>Cancelar venta</button>
       </div>
       <p class="pos-aviso">
-        Atajos: <strong>F2</strong> buscador · <strong>Enter</strong> agrega ISBN exacto ·
-        <strong>F4</strong> cobrar · <strong>Esc</strong> cerrar ·
+        Atajos: <strong>F2 / Ctrl+K</strong> buscador · <strong>Enter</strong> agrega ISBN exacto ·
+        <strong>F4</strong> pagar · <strong>Esc</strong> cerrar ·
         <a href="{% url 'ventas:historial' %}">Historial completo</a>
       </p>
     </footer>
@@ -88,35 +125,67 @@
   <dialog id="pos-modal-cobro" class="pos-modal" aria-labelledby="pos-modal-titulo">
     <h2 id="pos-modal-titulo">Cobrar venta</h2>
 
+    <div class="pos-modal-total-banner">
+      <span class="pos-modal-total-sub">Total a cobrar:</span>
+      <strong id="pos-modal-total" class="pos-modal-total-destacado">$0</strong>
+    </div>
+
+    <!-- Selección rápida del Medio de Pago principal -->
+    <div class="pos-medios-seleccion" aria-label="Medios de pago rápidos">
+      <label class="pos-medio-tab" id="pos-tab-efectivo">
+        <input type="radio" name="pos-medio-principal" value="efectivo" checked>
+        <span class="pos-medio-tab-cuerpo">
+          <span class="pos-medio-tab-icono">{% include "componentes/icono.html" with nombre="efectivo" %}</span>
+          <span class="pos-medio-tab-texto">Efectivo</span>
+        </span>
+      </label>
+      <label class="pos-medio-tab" id="pos-tab-tarjeta">
+        <input type="radio" name="pos-medio-principal" value="tarjeta">
+        <span class="pos-medio-tab-cuerpo">
+          <span class="pos-medio-tab-icono">{% include "componentes/icono.html" with nombre="tarjeta" %}</span>
+          <span class="pos-medio-tab-texto">Tarjeta Débito/Crédito</span>
+        </span>
+      </label>
+      <label class="pos-medio-tab" id="pos-tab-transferencia">
+        <input type="radio" name="pos-medio-principal" value="transferencia">
+        <span class="pos-medio-tab-cuerpo">
+          <span class="pos-medio-tab-icono">{% include "componentes/icono.html" with nombre="transferencia" %}</span>
+          <span class="pos-medio-tab-texto">Transferencia</span>
+        </span>
+      </label>
+    </div>
+
+    <div id="pos-pagos"></div>
+    <div class="pos-pagos-mas-fila">
+      <button type="button" id="pos-agregar-pago" class="pos-btn-sec">+ Agregar otro medio de pago (pago mixto)</button>
+    </div>
+
     <fieldset class="pos-doc">
-      <legend>Tipo de documento</legend>
-      <label class="pos-doc-opcion">
-        <input type="radio" name="pos-tipo-doc" value="boleta" checked> Boleta Electrónica
-      </label>
-      <label class="pos-doc-opcion">
-        <input type="radio" name="pos-tipo-doc" value="factura"> Factura Electrónica
-      </label>
-      <div id="pos-factura-campos" class="pos-factura-campos" hidden>
-        <label>RUT <span id="pos-rut-estado" class="pos-rut-estado" hidden></span>
+      <legend>Comprobante tributario</legend>
+      <div class="pos-doc-opciones">
+        <label class="pos-doc-opcion">
+          <input type="radio" name="pos-tipo-doc" value="boleta" checked> Boleta Electrónica
+        </label>
+        <label class="pos-doc-opcion">
+          <input type="radio" name="pos-tipo-doc" value="factura"> Factura Electrónica (SII)
+        </label>
+      </div>
+      <div id="pos-factura-campos" class="pos-factura-campos" style="display: none;">
+        <label>RUT receptor * <span id="pos-rut-estado" class="pos-rut-estado" hidden></span>
           <input id="pos-factura-rut" type="text" autocomplete="off"
                  placeholder="76.123.456-K">
         </label>
-        <label>Razón social
-          <input id="pos-factura-razon" type="text" autocomplete="off">
+        <label>Razón social *
+          <input id="pos-factura-razon" type="text" autocomplete="off" placeholder="Ej: Distribuidora SpA">
         </label>
-        <label>Giro
-          <input id="pos-factura-giro" type="text" autocomplete="off">
+        <label>Giro *
+          <input id="pos-factura-giro" type="text" autocomplete="off" placeholder="Ej: Venta de libros y papelería">
         </label>
-        <label>Dirección
-          <input id="pos-factura-direccion" type="text" autocomplete="off">
+        <label>Dirección comercial *
+          <input id="pos-factura-direccion" type="text" autocomplete="off" placeholder="Ej: Providencia 1234">
         </label>
       </div>
     </fieldset>
-
-    <p class="pos-modal-total">Total: <strong id="pos-modal-total">$0</strong></p>
-
-    <div id="pos-pagos"></div>
-    <button type="button" id="pos-agregar-pago" class="pos-btn-sec">+ Agregar medio de pago</button>
 
     <dl class="pos-modal-resumen">
       <dt>Pagado</dt><dd id="pos-pagado">$0</dd>
@@ -129,6 +198,53 @@
     <div class="pos-modal-acciones">
       <button type="button" id="pos-modal-cancelar" class="pos-btn-sec">Cancelar (Esc)</button>
       <button type="button" id="pos-modal-confirmar" class="pos-btn-cobrar" disabled>Confirmar cobro</button>
+    </div>
+  </dialog>
+
+  {# ========================= MODAL DESCUENTO ========================= #}
+  <dialog id="pos-modal-descuento" class="pos-modal pos-modal-chico"
+          aria-labelledby="pos-desc-titulo">
+    <h2 id="pos-desc-titulo">Añadir descuento</h2>
+    <p class="pos-modal-sub">El descuento manual reemplaza la selección general y se aplica después de las reglas automáticas.</p>
+    <p class="pos-modal-sub">Aplica <strong>%</strong> sobre el total o un <strong>monto fijo $ CLP</strong>.
+      Solo un tipo a la vez; nunca puede dejar el total en negativo.</p>
+    <label class="pos-desc-opcion">Porcentaje (%)
+      <input id="pos-desc-nuevo-pct" type="number" min="0" max="100" step="0.01" inputmode="decimal"
+             placeholder="Ej: 10">
+    </label>
+    <label class="pos-desc-opcion">Monto fijo ($ CLP)
+      <input id="pos-desc-nuevo-monto" type="number" min="0" step="1" inputmode="numeric"
+             placeholder="Ej: 1500">
+    </label>
+    <div id="pos-desc-error" class="pos-error" role="alert" hidden></div>
+    <div class="pos-modal-acciones">
+      <button type="button" id="pos-desc-quitar" class="pos-btn-peligro">Quitar descuento</button>
+      <button type="button" id="pos-desc-cancelar" class="pos-btn-sec">Cancelar (Esc)</button>
+      <button type="button" id="pos-desc-aplicar" class="pos-btn-cobrar">Aplicar</button>
+    </div>
+  </dialog>
+
+  {# ======================= MODAL VENTAS EN ESPERA ======================= #}
+  <dialog id="pos-modal-espera" class="pos-modal pos-modal-chico"
+          aria-labelledby="pos-espera-titulo">
+    <h2 id="pos-espera-titulo">Ventas en espera</h2>
+    <p class="pos-modal-sub">Selecciona una venta pausada para recuperarla. La venta del
+      ticket actual (si tiene ítems) se pausa automáticamente.</p>
+    <div id="pos-espera-lista" class="pos-espera-lista"></div>
+    <div class="pos-modal-acciones">
+      <button type="button" id="pos-espera-cerrar" class="pos-btn-sec">Cerrar (Esc)</button>
+    </div>
+  </dialog>
+
+  {# =================== MODAL CONFIRMAR CANCELAR =================== #}
+  <dialog id="pos-modal-cancelar-conf" class="pos-modal pos-modal-chico" aria-labelledby="pos-canc-titulo">
+    <h2 id="pos-canc-titulo">¿Cancelar venta actual?</h2>
+    <p id="pos-cancelar-conf-txt" class="pos-modal-sub">
+      Se eliminarán todos los productos agregados al ticket y el carrito quedará vacío.
+    </p>
+    <div class="pos-modal-acciones">
+      <button type="button" id="pos-canc-no" class="pos-btn-sec">Volver al ticket (Esc)</button>
+      <button type="button" id="pos-canc-si" class="pos-btn-peligro">Sí, cancelar venta</button>
     </div>
   </dialog>
 
@@ -146,8 +262,8 @@
     <h2 id="pos-ticket-titulo" class="pos-solo-lector">Documento emitido</h2>
     <div id="pos-ticket" class="ticket"></div>
     <div class="pos-modal-acciones pos-acciones-ticket">
-      <button type="button" id="pos-ticket-imprimir" class="pos-btn-sec">🖨 Imprimir</button>
-      <button type="button" id="pos-ticket-nueva" class="pos-btn-cobrar">Nueva venta (Esc)</button>
+      <button type="button" id="pos-ticket-imprimir" class="pos-btn-sec">Imprimir Boleta/Factura</button>
+      <button type="button" id="pos-ticket-nueva" class="pos-btn-cobrar">Cerrar / Nueva Venta (No imprimir)</button>
     </div>
   </dialog>
 
@@ -156,6 +272,6 @@
 {% endblock %}
 
 {% block extra_js %}
-  <script src="{% static 'js/pos.js' %}"></script>
-  <script src="{% static 'js/pantalla_cajero.js' %}"></script>
+  <script src="{% static 'js/pos.js' %}?v=20261115-descuentos"></script>
+  <script src="{% static 'js/pantalla_cajero.js' %}?v=20261115-descuentos"></script>
 {% endblock %}

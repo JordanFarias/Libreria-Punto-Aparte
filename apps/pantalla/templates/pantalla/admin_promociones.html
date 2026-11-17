@@ -5,8 +5,8 @@
 {% block titulo_pagina %}Promociones{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
-  <link rel="stylesheet" href="{% static 'css/promociones.css' %}">
+  <link rel="stylesheet" href="{% static 'css/usuarios.css' %}?v=20261113">
+  <link rel="stylesheet" href="{% static 'css/promociones.css' %}?v=20261113">
 {% endblock %}
 
 {% block contenido %}
@@ -32,9 +32,10 @@
       <thead>
         <tr>
           <th>Vista previa</th>
-          <th>Titulo</th>
+          <th>Título / Descuento</th>
+          <th>Vigencia</th>
           <th>Tipo</th>
-          <th class="promo-num">Duracion</th>
+          <th class="promo-num">Duración</th>
           <th class="promo-num">Orden</th>
           <th>Estado</th>
           <th class="acciones">Acciones</th>
@@ -51,10 +52,14 @@
                   <img class="promo-thumb" src="{{ promo.ruta_archivo }}" alt="{{ promo.titulo }}">
                 {% endif %}
               {% else %}
-                <span class="texto-suave">Sin archivo</span>
+                <span class="badge badge-info" style="font-size: 0.75rem;">Texto / Banner</span>
               {% endif %}
             </td>
-            <td><strong>{{ promo.titulo }}</strong></td>
+            <td>
+              <strong>{{ promo.titulo }}</strong>
+              {% if promo.subtitulo %}<br><small style="color: #D32F2F; font-weight: 600;">{{ promo.subtitulo }}</small>{% endif %}
+            </td>
+            <td>{{ promo.vigencia|default:"—" }}</td>
             <td>{{ promo.get_tipo_archivo_display|default:promo.tipo_archivo|capfirst }}</td>
             <td class="promo-num">{{ promo.duracion_segundos }} s</td>
             <td class="promo-num">{{ promo.orden }}</td>
@@ -78,8 +83,8 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="7">
-              {% include "componentes/estado_vacio.html" with titulo="Sin promociones" mensaje="Agrega una imagen o video para la pantalla del cliente." icono="promociones" accion_url="/pantalla/admin/nueva/" accion_texto="Nueva promocion" %}
+            <td colspan="8">
+              {% include "componentes/estado_vacio.html" with titulo="Sin promociones" mensaje="Agrega una imagen, video o texto promocional para la pantalla del cliente." icono="promociones" accion_url="/pantalla/admin/nueva/" accion_texto="Nueva promocion" %}
             </td>
           </tr>
         {% endfor %}

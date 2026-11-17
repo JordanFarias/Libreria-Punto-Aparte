@@ -10,9 +10,11 @@ from apps.usuarios.models import Usuario
 CLAVE = "Clave12345!"
 
 
-@pytest.fixture
-def admin(db):
-    return Usuario.objects.create_superuser("admin_promociones", password=CLAVE)
+@pytest.fixture(params=[Usuario.Rol.ADMIN, Usuario.Rol.VENDEDOR])
+def admin(db, request):
+    return Usuario.objects.create_user(
+        "usuario_promociones", password=CLAVE, rol=request.param
+    )
 
 
 @pytest.fixture
@@ -107,11 +109,14 @@ def test_promociones_admin_requiere_sesion(client):
     assert reverse("usuarios:login") in respuesta.url
 
 
-def test_promociones_admin_rechaza_vendedor(client, vendedor):
+def test_promociones_admin_permite_vendedor(client, vendedor, monkeypatch):
+    monkeypatch.setattr("apps.pantalla.views_admin.get_db", lambda: _db())
     client.force_login(vendedor)
-    client.raise_request_exception = False
 
-    assert client.get(reverse("pantalla_admin:lista")).status_code == 403
+    respuesta = client.get(reverse("pantalla_admin:lista"))
+    assert respuesta.status_code == 200
+    assert 'title="Promociones de Pantalla"' in respuesta.content.decode()
+    assert "Gestión de Cuentas" not in respuesta.content.decode()
 
 
 def test_lista_promociones_renderiza(client, admin, monkeypatch):

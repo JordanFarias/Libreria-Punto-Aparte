@@ -2,9 +2,10 @@
 {% load static ventas_extras %}
 
 {% block titulo %}Historial de ventas · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Punto de Venta{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/pos.css' %}">
+  <link rel="stylesheet" href="{% static 'css/pos.css' %}?v=20261113">
 {% endblock %}
 
 {% block contenido %}
@@ -31,16 +32,39 @@
           {% endfor %}
         </select>
       </label>
+      <label>Documento
+        <select name="tipo">
+          <option value="">Todos</option>
+          {% for valor, texto in tipos_documento %}
+            <option value="{{ valor }}"{% if filtros.tipo == valor %} selected{% endif %}>{{ texto }}</option>
+          {% endfor %}
+        </select>
+      </label>
       <button type="submit">Filtrar</button>
       <a href="{% url 'ventas:historial' %}">Limpiar</a>
     </form>
   {% else %}
     <p class="pos-aviso">Se muestran tus ventas de hoy.</p>
+    <form method="get" class="hv-filtros" autocomplete="off">
+      <label>Documento
+        <select name="tipo">
+          <option value="">Todos</option>
+          {% for valor, texto in tipos_documento %}
+            <option value="{{ valor }}"{% if filtros.tipo == valor %} selected{% endif %}>{{ texto }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="hv-label-checkbox">
+        <input type="checkbox" name="hoy" value="1" {% if filtros.hoy %}checked{% endif %} onchange="this.form.submit()">
+        <span>Solo de hoy</span>
+      </label>
+      <button type="submit">Filtrar</button>
+    </form>
   {% endif %}
 
   <table class="pos-tabla">
     <thead>
-      <tr><th>N°</th><th>Fecha</th><th>Vendedor</th><th class="pos-num">Total</th><th>Estado</th></tr>
+      <tr><th>N°</th><th>Fecha</th><th>Vendedor</th><th>Documento</th><th class="pos-num">Total</th><th>Estado</th><th>Acciones</th></tr>
     </thead>
     <tbody>
       {% for v in pagina %}
@@ -48,11 +72,19 @@
           <td><a href="{% url 'ventas:detalle' v.pk %}">#{{ v.pk }}</a></td>
           <td>{{ v.creada|date:"d/m/Y H:i" }}</td>
           <td>{{ v.vendedor.get_full_name|default:v.vendedor.username }}</td>
+          <td>{{ v.get_tipo_documento_display }}</td>
           <td class="pos-num">{{ v.total|clp }}</td>
           <td>{{ v.get_estado_display }}</td>
+          <td>
+            <a href="{% url 'ventas:detalle' v.pk %}" class="hv-enlace">Ver</a>
+            {% if not v.esta_anulada %}
+              · <a href="{% url 'ventas:boleta_imprimir' v.pk %}" target="_blank" rel="noopener" class="hv-enlace">Reimprimir</a>
+              · <a href="{% url 'ventas:detalle' v.pk %}" class="hv-enlace" style="color: #B71C1C;">Anular</a>
+            {% endif %}
+          </td>
         </tr>
       {% empty %}
-        <tr class="pos-vacio"><td colspan="5">No hay ventas para mostrar.</td></tr>
+        <tr class="pos-vacio"><td colspan="7">No hay ventas para mostrar.</td></tr>
       {% endfor %}
     </tbody>
   </table>

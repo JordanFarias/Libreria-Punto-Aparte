@@ -15,6 +15,7 @@ from apps.usuarios.permisos import ADMIN, VENDEDOR, rol_requerido
 
 from . import integraciones
 from .carrito import buscar_productos, listar_catalogo, validar_items
+from .descuentos import cotizar
 from .excepciones import (
     CarritoInvalido,
     DescuentoInvalido,
@@ -26,8 +27,8 @@ from .excepciones import (
     StockInsuficiente,
     VentaYaAnulada,
 )
-from .models import DetalleVenta, Venta
-from .pricing import calcular_totales, normalizar_porcentaje
+from .models import Descuento, DetalleVenta, Venta
+from .pricing import normalizar_monto_descuento, normalizar_porcentaje
 from .services import anular_venta, crear_venta, es_admin
 
 MENSAJE_DESCUENTO = "Solo un administrador puede aplicar descuentos"
@@ -40,6 +41,12 @@ def _dinero(valor):
 
 
 def _producto_json(p):
+    foto = ""
+    try:
+        if p.imagen:
+            foto = p.imagen.url
+    except ValueError:
+        foto = ""
     return {
         "id": p.pk,
         "sku": p.sku,
@@ -50,6 +57,7 @@ def _producto_json(p):
         "stock_minimo": p.stock_minimo,
         "categoria_id": p.categoria_id,
         "categoria": p.categoria.nombre if p.categoria_id else "",
+        "foto": foto,
     }
 
 
@@ -76,6 +84,9 @@ def pos(request):
         {
             "puede_descontar": es_admin(request.user),
             "categorias": categorias,
+            "descuentos_generales": Descuento.objects.filter(
+                activo=True, tipo_aplicacion=Descuento.Tipo.GENERAL,
+            ),
         },
     )
 
@@ -129,10 +140,21 @@ def api_calcular_carrito(request):
 
     try:
         pct = normalizar_porcentaje(datos.get("descuento_pct", 0))
-        if pct > 0 and not es_admin(request.user):
+        monto_raw = datos.get("descuento_monto")
+        monto = (
+            normalizar_monto_descuento(monto_raw)
+            if monto_raw not in (None, "", 0, "0")
+            else None
+        )
+        if ((pct > 0 or (monto is not None and monto > 0))
+                and not es_admin(request.user)):
             return _error(MENSAJE_DESCUENTO, 403)
         lineas = validar_items(datos.get("items", []))
-        totales = calcular_totales((linea.subtotal for linea in lineas), pct)
+        lineas, totales = cotizar(
+            lineas, pct, descuento_monto=monto,
+            descuento_general_id=datos.get("descuento_general_id"),
+            sin_descuento_ids=datos.get("sin_descuento_ids"),
+        )
     except StockInsuficiente as exc:
         return _error(str(exc), 409, producto_id=exc.producto_id)
     except (CarritoInvalido, DescuentoInvalido) as exc:
@@ -149,6 +171,11 @@ def api_calcular_carrito(request):
                     "precio_unitario": _dinero(linea.precio_unitario),
                     "subtotal": _dinero(linea.subtotal),
                     "stock": linea.producto.stock_actual,
+                    "descuento": _dinero(linea.descuento),
+                    "descuento_porcentaje": _dinero(linea.descuento_porcentaje),
+                    "descuento_nombre": linea.descuento_nombre,
+                    "descuento_omitido": linea.descuento_omitido,
+                    "total": _dinero(linea.total),
                 }
                 for linea in lineas
             ],
@@ -190,6 +217,10 @@ def _documento_json(venta):
                 "cantidad": d.cantidad,
                 "precio_unitario": _dinero(d.precio_unitario),
                 "subtotal": _dinero(d.subtotal),
+                "descuento": _dinero(d.descuento),
+                "descuento_porcentaje": _dinero(d.descuento_porcentaje),
+                "descuento_nombre": d.descuento_nombre,
+                "total": _dinero(d.total),
             }
             for d in venta.detalles.all()
         ],
@@ -211,6 +242,7 @@ def _documento_json(venta):
             for p in venta.pagos.all()
         ],
         "vuelto": _dinero(venta.vuelto),
+        "nota": venta.nota,
         "estado": venta.estado,
     }
 
@@ -238,7 +270,11 @@ def api_cobrar(request):
             datos.get("items", []),
             datos.get("pagos", []),
             descuento_pct=datos.get("descuento_pct", 0),
+            descuento_monto=datos.get("descuento_monto"),
             documento=datos.get("documento"),
+            nota=datos.get("nota", ""),
+            descuento_general_id=datos.get("descuento_general_id"),
+            sin_descuento_ids=datos.get("sin_descuento_ids"),
         )
     except StockInsuficiente as exc:
         return _error(str(exc), 409, producto_id=exc.producto_id)
@@ -311,6 +347,14 @@ def historial(request):
     hasta = parse_date(request.GET.get("hasta", "") or "")
     vendedor_id = request.GET.get("vendedor", "")
     estado = request.GET.get("estado", "")
+    tipo = request.GET.get("tipo", "")
+
+    # Filtros disponibles para ambos roles (a los vendedores sus ventas no
+    # muestran más que lo propio).
+    if tipo in Venta.TipoDocumento.values:
+        qs = qs.filter(tipo_documento=tipo)
+    if request.GET.get("hoy") == "1":
+        qs = qs.filter(creada__date=timezone.localdate())
 
     if admin:  # los filtros solo se aplican al administrador
         if desde:
@@ -328,12 +372,34 @@ def historial(request):
     contexto = {
         "pagina": pagina,
         "es_admin": admin,
-        "filtros": {"desde": desde, "hasta": hasta, "vendedor": vendedor_id, "estado": estado},
+        "filtros": {
+            "desde": desde,
+            "hasta": hasta,
+            "vendedor": vendedor_id,
+            "estado": estado,
+            "tipo": tipo,
+            "hoy": request.GET.get("hoy") == "1",
+        },
         "vendedores": get_user_model().objects.order_by("username") if admin else [],
         "estados": Venta.Estado.choices,
+        "tipos_documento": Venta.TipoDocumento.choices,
         "consulta": consulta.urlencode(),
     }
     return render(request, "ventas/historial.html", contexto)
+
+
+@rol_requerido(ADMIN, VENDEDOR)
+@require_GET
+def imprimir_boleta(request, pk):
+    """GET /ventas/<pk>/boleta/imprimir/ — documento 80mm para reimpresión."""
+    venta = get_object_or_404(
+        _ventas_visibles(request.user).prefetch_related(
+            Prefetch("detalles", queryset=DetalleVenta.objects.select_related("producto")),
+            "pagos",
+        ),
+        pk=pk,
+    )
+    return render(request, "ventas/boleta_print.html", {"venta": venta})
 
 
 @rol_requerido(ADMIN, VENDEDOR)
@@ -352,18 +418,45 @@ def detalle(request, pk):
     )
 
 
-@rol_requerido(ADMIN)
+@rol_requerido(ADMIN, VENDEDOR)
 @require_POST
 def anular(request, pk):
     venta = get_object_or_404(Venta, pk=pk)
+    admin = es_admin(request.user)
+    autorizador = None
+
+    if not admin:
+        # Vendedor requiere PIN / contraseña de un Administrador para autorizar
+        admin_usuario = request.POST.get("admin_usuario", "").strip()
+        admin_password = request.POST.get("admin_password", "").strip()
+        if not admin_usuario or not admin_password:
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied("Solo un administrador puede anular ventas directamente.")
+
+        from django.contrib.auth import authenticate
+        autorizador_user = authenticate(request, username=admin_usuario, password=admin_password)
+        if not autorizador_user or not es_admin(autorizador_user):
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied("Autorización denegada: credenciales de administrador inválidas.")
+        autorizador = autorizador_user
+
+    motivo = request.POST.get("motivo", "").strip()
+    motivo_predefinido = request.POST.get("motivo_predefinido", "").strip()
+    if motivo_predefinido:
+        motivo = f"[{motivo_predefinido}] {motivo}".strip()
+
     try:
-        anular_venta(venta, request.user, request.POST.get("motivo", ""))
+        anular_venta(venta, request.user, motivo, autorizador=autorizador)
     except MotivoObligatorio as exc:
         messages.error(request, str(exc))
     except VentaYaAnulada as exc:
         messages.error(request, str(exc))
-    except SinPermiso as exc:  # no debería ocurrir: el decorador ya filtra
+    except SinPermiso as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(request, f"Venta #{venta.pk} anulada y stock repuesto.")
+        messages.success(request, f"Venta #{venta.pk} anulada exitosamente y stock devuelto a bodega.")
+
+    volver_a = request.POST.get("next")
+    if volver_a == "historial":
+        return redirect("ventas:historial")
     return redirect("ventas:detalle", pk=pk)

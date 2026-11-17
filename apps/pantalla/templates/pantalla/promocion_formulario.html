@@ -5,8 +5,8 @@
 {% block titulo_pagina %}Promociones{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
-  <link rel="stylesheet" href="{% static 'css/promociones.css' %}">
+  <link rel="stylesheet" href="{% static 'css/usuarios.css' %}?v=20261113">
+  <link rel="stylesheet" href="{% static 'css/promociones.css' %}?v=20261113">
 {% endblock %}
 
 {% block contenido %}
@@ -37,10 +37,22 @@
   <form method="post" class="formulario-cuerpo" autocomplete="off" enctype="multipart/form-data">
     {% csrf_token %}
     <div class="formulario-grid">
-      <div class="campo">
+      <div class="campo col-completa">
         <label for="{{ form.titulo.id_for_label }}">{{ form.titulo.label }}</label>
         {{ form.titulo }}
         {% if form.titulo.errors %}<p class="error">{{ form.titulo.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.subtitulo.id_for_label }}">{{ form.subtitulo.label }}</label>
+        {{ form.subtitulo }}
+        {% if form.subtitulo.errors %}<p class="error">{{ form.subtitulo.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="campo">
+        <label for="{{ form.vigencia.id_for_label }}">{{ form.vigencia.label }}</label>
+        {{ form.vigencia }}
+        {% if form.vigencia.errors %}<p class="error">{{ form.vigencia.errors.0 }}</p>{% endif %}
       </div>
 
       <div class="campo">
@@ -70,9 +82,9 @@
         {% if form.orden.errors %}<p class="error">{{ form.orden.errors.0 }}</p>{% endif %}
       </div>
 
-      <div class="campo campo-check">
-        <label class="inventario-check" for="{{ form.activo.id_for_label }}">
-          {{ form.activo }} {{ form.activo.label }}
+      <div class="campo campo-check col-completa">
+        <label class="campo-casilla" for="{{ form.activo.id_for_label }}">
+          {{ form.activo }} <span>{{ form.activo.label }}</span>
         </label>
         {% if form.activo.errors %}<p class="error">{{ form.activo.errors.0 }}</p>{% endif %}
       </div>

@@ -7,13 +7,18 @@
 {% block titulo_pagina %}Inventario{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/inventario.css' %}">
+<link rel="stylesheet" href="{% static 'css/inventario.css' %}?v=20261113">
 {% endblock %}
 
 {% block contenido %}
-<div class="encabezado">
-  <h2>Gestión de Inventario</h2>
-  <p class="texto-suave">Catálogo de productos, existencias y accesos a administración.</p>
+<div class="encabezado encabezado-acciones">
+  <div>
+    <h2>Gestión de Inventario</h2>
+    <p class="texto-suave">Catálogo de productos, existencias y accesos a administración.</p>
+  </div>
+  <a href="{% url 'inventario:reportar_merma' %}" class="btn btn-peligro btn-chico">
+    ⚠️ Reportar Merma / Stock Dañado
+  </a>
 </div>
 
 <!-- Tarjetas de métricas reales -->

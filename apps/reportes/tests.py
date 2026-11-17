@@ -412,3 +412,69 @@ def test_dashboard_admin_muestra_ventas_del_dia(client, admin, vendedor, product
     assert respuesta.context["transacciones_turno"] == 1
     contenido = respuesta.content.decode()
     assert "$10.000" in contenido
+
+
+# ==========================================================
+# Reporte de inventario
+# ==========================================================
+
+
+@pytest.mark.django_db
+def test_inventario_requiere_admin(client, vendedor):
+    client.force_login(vendedor)
+    assert client.get(reverse("reportes:inventario")).status_code == 403
+
+
+@pytest.mark.django_db
+def test_inventario_kpis(client, admin, producto):
+    client.force_login(admin)
+    Producto.objects.create(
+        sku="REP-002", nombre="Libro agotado", precio_costo=1000,
+        precio_venta=2000, stock_actual=0, stock_minimo=1,
+        categoria=producto.categoria,
+    )
+    html = client.get(reverse("reportes:inventario")).content.decode()
+    assert "Valorización a costo" in html
+    assert "500.000" in html or "500000" in html  # 100 uds × 5.000
+    assert "REP-002" in html
+
+
+@pytest.mark.django_db
+def test_inventario_filtro_estado_agotado(client, admin, producto):
+    Producto.objects.create(
+        sku="REP-003", nombre="Mapa agotado", precio_costo=2000,
+        precio_venta=4000, stock_actual=0, stock_minimo=2,
+        categoria=producto.categoria,
+    )
+    client.force_login(admin)
+    html = client.get(
+        reverse("reportes:inventario"), {"estado": "agotado"}
+    ).content.decode()
+    assert "REP-003" in html
+    assert "REP-001" not in html
+
+
+@pytest.mark.django_db
+def test_inventario_filtro_categoria(client, admin, producto):
+    otra = Categoria.objects.create(nombre="Revistas de reportes")
+    Producto.objects.create(
+        sku="REP-004", nombre="Revista", precio_costo=500,
+        precio_venta=1000, stock_actual=30, categoria=otra,
+    )
+    client.force_login(admin)
+    html = client.get(
+        reverse("reportes:inventario"), {"categoria": producto.categoria.pk}
+    ).content.decode()
+    assert "REP-001" in html
+    assert "REP-004" not in html
+
+
+@pytest.mark.django_db
+def test_inventario_export_csv(client, admin, producto):
+    client.force_login(admin)
+    r = client.get(reverse("reportes:inventario_csv"))
+    assert r.status_code == 200
+    assert r["Content-Type"].startswith("text/csv")
+    cuerpo = r.content.decode("utf-8")
+    assert "REP-001" in cuerpo
+    assert "Valor costo" in cuerpo

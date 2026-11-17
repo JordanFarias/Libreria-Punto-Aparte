@@ -30,7 +30,7 @@ def _promocion(doc):
         orden = int(doc.get("orden") or 0)
     except (TypeError, ValueError):
         orden = 0
-    return {
+    res = {
         "titulo": str(doc.get("titulo") or ""),
         "tipo_archivo": tipo,
         "ruta_archivo": _ruta_archivo(doc.get("ruta_archivo")),
@@ -38,6 +38,11 @@ def _promocion(doc):
         "activo": bool(doc.get("activo", True)),
         "orden": orden,
     }
+    if "subtitulo" in doc:
+        res["subtitulo"] = str(doc.get("subtitulo") or "")
+    if "vigencia" in doc:
+        res["vigencia"] = str(doc.get("vigencia") or "")
+    return res
 
 
 @require_GET
@@ -61,8 +66,7 @@ def promociones_api(request):
             )
             for doc in cursor:
                 promo = _promocion(doc)
-                if promo["ruta_archivo"]:
-                    promociones.append(promo)
+                promociones.append(promo)
     except Exception:  # noqa: BLE001 - la pantalla cae al logo si Mongo falla
         logger.exception("No se pudieron leer las promociones de la pantalla")
 

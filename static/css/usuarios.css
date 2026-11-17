@@ -77,7 +77,7 @@
   background: var(--azul-suave); color: var(--azul);
   font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em;
 }
-.tabla-hover .acciones { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.tabla-hover .acciones { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
 .formulario-cuerpo { margin-top: 1.25rem; }
 .texto-formulario {
   display: block; font-size: 0.75rem; color: var(--texto-suave); margin-top: 0.3rem;
@@ -86,7 +86,7 @@
 .formulario-cuerpo .aviso { margin: 1.25rem 0; font-size: 0.85rem; }
 .campo-casilla { display: flex; align-items: center; gap: 0.55rem; }
 .campo-casilla input[type="checkbox"] {
-  width: 20px; height: 20px; min-height: 20px; accent-color: var(--azul); cursor: pointer;
+  width: 16px; height: 16px; min-height: 16px; accent-color: var(--azul); cursor: pointer;
 }
 .campo-casilla span { font-size: 0.9rem; color: var(--texto); }
 .tarjeta-angosta { max-width: 640px; margin: 0 auto; }

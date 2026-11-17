@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Reportar Merma / Stock Dañado · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Inventario{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/inventario.css' %}?v=20261113">
+{% endblock %}
+
+{% block contenido %}
+<div class="tarjeta-formulario tarjeta-angosta">
+  <div class="formulario-cabecera">
+    <div>
+      <h2>Reportar Merma / Stock Dañado</h2>
+      <p class="texto-suave">Registra unidades dañadas, extraviadas o con fallas para descontarlas de inventario con auditoría.</p>
+    </div>
+    <a href="{% url 'inventario:inicio' %}" class="btn btn-secundario btn-chico">Volver</a>
+  </div>
+
+  <form method="post" class="formulario-cuerpo" autocomplete="off">
+    {% csrf_token %}
+    <div class="formulario-grid">
+      <div class="campo col-completa">
+        <label for="id_producto">Producto afectado *</label>
+        <select id="id_producto" name="producto_id" required style="width: 100%; min-height: 42px; border-radius: 8px; border: 1px solid var(--borde); padding: 0.5rem; background: var(--campo);">
+          <option value="">— Selecciona un producto —</option>
+          {% for p in productos %}
+            <option value="{{ p.pk }}" {% if producto_sel and producto_sel.pk == p.pk %}selected{% endif %}>
+              {{ p.nombre }} [SKU: {{ p.sku }}] — Stock actual: {{ p.stock_actual }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="id_cantidad">Cantidad dañada / merma *</label>
+        <input type="number" id="id_cantidad" name="cantidad" min="1" step="1" value="1" required
+               style="width: 100%; min-height: 42px; border-radius: 8px; border: 1px solid var(--borde); padding: 0.5rem; background: var(--campo);">
+      </div>
+
+      <div class="campo">
+        <label for="id_motivo">Motivo *</label>
+        <select id="id_motivo" name="motivo" required style="width: 100%; min-height: 42px; border-radius: 8px; border: 1px solid var(--borde); padding: 0.5rem; background: var(--campo);">
+          <option value="Dañado en tienda">Dañado en tienda (ej. mojado, caído)</option>
+          <option value="Defecto de editorial">Defecto de editorial / imprenta</option>
+          <option value="Extravío / Robo">Extravío / Robo</option>
+          <option value="Uso interno">Uso interno / exhibición deteriorada</option>
+          <option value="Otro">Otro motivo</option>
+        </select>
+      </div>
+
+      <div class="campo col-completa">
+        <label for="id_observacion">Observación detallada *</label>
+        <textarea id="id_observacion" name="observacion" rows="3" required placeholder="Describe las circunstancias del daño o pérdida..."
+                  style="width: 100%; border-radius: 8px; border: 1px solid var(--borde); padding: 0.75rem; background: var(--campo);"></textarea>
+      </div>
+    </div>
+
+    <div class="formulario-acciones" style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+      <a href="{% url 'inventario:inicio' %}" class="btn btn-secundario">Cancelar</a>
+      <button type="submit" class="btn btn-peligro" onclick="return confirm('¿Confirmas descontar este stock de inventario permanentemente?');">
+        Descontar de Stock y Registrar Merma
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

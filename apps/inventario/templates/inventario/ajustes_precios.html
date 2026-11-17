@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Ajustes de Precios · Punto Aparte{% endblock %}
+{% block titulo_pagina %}Ajustes de Precios{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/inventario.css' %}?v=20261113">{% endblock %}
+
+{% block contenido %}
+<div class="encabezado encabezado-acciones">
+  <div>
+    <h2>Ajustes de Precios</h2>
+    <p class="texto-suave">Edición masiva, cambios individuales y márgenes de ganancia sobre catálogo.</p>
+  </div>
+  <a href="{% url 'auditoria:inicio' %}?tipo=ajuste_precios" class="btn btn-secundario btn-chico">
+    {% include "componentes/icono.html" with nombre="auditoria" %} Ver Historial en Auditoría →
+  </a>
+</div>
+
+<!-- Pestañas ordenadas: Cambio personalizado y Editar precios como principales -->
+<div class="pestanas">
+  <a href="?tab=personalizado" class="pestana {% if tab == 'personalizado' %}activa{% endif %}">Cambio personalizado</a>
+  <a href="?tab=individual" class="pestana {% if tab == 'individual' %}activa{% endif %}">Editar precios</a>
+  <a href="?tab=margen" class="pestana {% if tab == 'margen' %}activa{% endif %}">% Fijar margen</a>
+  <a href="?tab=historial" class="pestana {% if tab == 'historial' %}activa{% endif %}">Historial rápido</a>
+</div>
+
+<!-- ================= Pestaña: Cambio personalizado ================= -->
+{% if tab == 'personalizado' %}
+<div class="tarjeta ajustes-panel">
+  <form method="post" action="{% url 'inventario:precios_personalizado' %}" autocomplete="off">
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="comprobar">
+    <div class="ajustes-campo">
+      <label class="campo-etiqueta">Alcance</label>
+      <select name="alcance" id="pers-alcance">
+        <option value="todos" {% if not post.categoria %}selected{% endif %}>Todos los productos</option>
+        <option value="categoria" {% if post.categoria %}selected{% endif %}>Por categoría específica</option>
+      </select>
+      <select name="categoria" id="pers-categoria" class="ajustes-subalcance {% if not post.categoria %}oculto{% endif %}">
+        <option value="">— Elige la categoría —</option>
+        {% for c in categorias %}
+          <option value="{{ c.pk }}" {% if post.categoria == c.pk|stringformat:"s" %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="ajustes-fila">
+      <div class="ajustes-campo">
+        <label class="campo-etiqueta">Qué modificar</label>
+        <select name="campo">
+          <option value="venta">Precio de venta</option>
+          <option value="costo">Precio de costo</option>
+        </select>
+      </div>
+      <div class="ajustes-campo">
+        <label class="campo-etiqueta">Acción</label>
+        <select name="sentido">
+          <option value="aumentar">Subir / Aumentar</option>
+          <option value="disminuir">Bajar / Disminuir</option>
+        </select>
+      </div>
+      <div class="ajustes-campo">
+        <label class="campo-etiqueta">Tipo de cálculo</label>
+        <select name="tipo_valor">
+          <option value="porcentaje">Porcentaje %</option>
+          <option value="monto">Monto fijo $ CLP</option>
+        </select>
+      </div>
+      <div class="ajustes-campo">
+        <label class="campo-etiqueta" for="pers-valor">Valor</label>
+        <input id="pers-valor" type="number" name="valor" min="0.01" step="0.01" required placeholder="Ej: 10">
+      </div>
+    </div>
+    <label class="campo-casilla ajustes-seguridad">
+      <input type="checkbox" name="omitir" value="1" checked>
+      <span>Omitir productos que quedarían bajo el costo</span>
+    </label>
+    <div class="ajustes-acciones">
+      <button type="submit" class="btn btn-secundario">Comprobar / Vista previa</button>
+      <button type="submit" class="btn btn-primario"
+              onclick="this.form.accion.value='aplicar'">Actualizar precios</button>
+    </div>
+  </form>
+</div>
+
+<!-- ================= Pestaña: Edición individual ================= -->
+{% elif tab == 'individual' %}
+<form method="post" action="{% url 'inventario:precios_individual' %}" autocomplete="off">
+  {% csrf_token %}
+  <div class="tarjeta ajustes-buscar" style="display: flex; gap: 0.75rem; align-items: center;">
+    <div style="position: relative; flex: 1;">
+      <span style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #64748B; pointer-events: none;">{% include "componentes/icono.html" with nombre="buscar" %}</span>
+      <input type="text" id="buscador-individual" placeholder="Buscar por nombre, SKU o categoría..."
+             autocomplete="off" autocorrect="off" spellcheck="false"
+             style="width: 100%; border-radius: 999px; padding-left: 2.5rem; min-height: 44px; border: 1px solid var(--borde); background: var(--campo);">
+    </div>
+    <button type="submit" class="btn btn-primario">Guardar cambios</button>
+  </div>
+  <div class="tarjeta">
+    <table class="tabla-hover">
+      <thead>
+        <tr>
+          <th>Producto</th><th>Categoría</th>
+          <th class="col-num">Precio de costo</th>
+          <th class="col-num">Precio de venta</th>
+          <th class="col-num">Margen actual</th>
+        </tr>
+      </thead>
+      <tbody id="tabla-individual">
+        {% for p in productos_editables %}
+          <tr data-busca="{{ p.nombre|lower }} {{ p.sku|lower }} {{ p.categoria.nombre|lower }}">
+            <td>
+              <strong>{{ p.nombre }}</strong>
+              <small class="texto-suave">{{ p.sku }}</small>
+            </td>
+            <td>{{ p.categoria.nombre }}</td>
+            <td class="col-num">
+              <input type="number" name="costo_{{ p.pk }}" min="0" step="1"
+                     value="{{ p.precio_costo }}" class="ajustes-input">
+            </td>
+            <td class="col-num">
+              <input type="number" name="venta_{{ p.pk }}" min="0" step="1"
+                     value="{{ p.precio_venta }}" class="ajustes-input">
+            </td>
+            <td class="col-num">
+              {% if p.precio_costo > 0 %}
+                ${{ p.precio_venta }} / ${{ p.precio_costo }}
+              {% else %}
+                <span class="badge badge-alerta" title="Producto sin costo registrado">Sin costo</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5">No hay productos activos.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</form>
+
+<!-- ================= Pestaña: Fijar margen ================= -->
+{% elif tab == 'margen' %}
+<div class="tarjeta ajustes-panel">
+  <div class="mensaje mensaje-warning" style="margin-bottom: 1rem;">
+    <strong>Aviso:</strong> Los productos sin precio de costo (o con costo $0) se omiten automáticamente para evitar precios en $0.
+  </div>
+  <form method="post" action="{% url 'inventario:precios_margen' %}" autocomplete="off">
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="comprobar">
+    <div class="ajustes-campo">
+      <label class="campo-etiqueta">Alcance</label>
+      <select name="alcance" id="margen-alcance">
+        <option value="todos" {% if not post.categoria %}selected{% endif %}>Todos los productos</option>
+        <option value="categoria" {% if post.categoria %}selected{% endif %}>Por categoría específica</option>
+      </select>
+      <select name="categoria" id="margen-categoria" class="ajustes-subalcance {% if not post.categoria %}oculto{% endif %}">
+        <option value="">— Elige la categoría —</option>
+        {% for c in categorias %}
+          <option value="{{ c.pk }}" {% if post.categoria == c.pk|stringformat:"s" %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="ajustes-campo">
+      <label class="campo-etiqueta" for="margen-pct">Porcentaje objetivo (%)</label>
+      <input id="margen-pct" type="number" name="porcentaje" min="0.01" max="99.99" step="0.01" required placeholder="Ej: 30">
+    </div>
+    <fieldset class="ajustes-campo">
+      <legend class="campo-etiqueta">Fórmula</legend>
+      <label class="campo-casilla">
+        <input type="radio" name="formula" value="margen" checked>
+        <span><strong>Margen % sobre el precio de venta</strong> — precio = costo / (1 − %)</span>
+      </label>
+      <label class="campo-casilla">
+        <input type="radio" name="formula" value="recargo">
+        <span><strong>Recargo % sobre el costo</strong> — precio = costo × (1 + %)</span>
+      </label>
+    </fieldset>
+    <label class="campo-casilla ajustes-seguridad">
+      <input type="checkbox" name="omitir" value="1" checked>
+      <span>Omitir productos sin costo registrado o cuyo nuevo precio quede bajo el costo</span>
+    </label>
+    <div class="ajustes-acciones">
+      <button type="submit" class="btn btn-secundario">Comprobar / Vista previa</button>
+      <button type="submit" class="btn btn-primario"
+              onclick="this.form.accion.value='aplicar'">Aplicar margen</button>
+    </div>
+  </form>
+</div>
+
+<!-- ================= Pestaña: Historial ================= -->
+{% else %}
+<div class="tarjeta">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+    <h3 style="margin: 0;">Historial de ajustes recientes</h3>
+    <a href="{% url 'auditoria:inicio' %}?tipo=ajuste_precios" class="btn btn-secundario btn-chico">
+      Ir al Registro Completo en Auditoría →
+    </a>
+  </div>
+  <table class="tabla-hover">
+    <thead>
+      <tr>
+        <th>Fecha / hora</th><th>Usuario</th><th>Tipo</th>
+        <th>Regla aplicada</th><th>Alcance</th><th class="col-num">Productos</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for h in historial %}
+        <tr>
+          <td>{{ h.creado|date:"d/m/Y H:i" }}</td>
+          <td>{{ h.usuario.get_full_name|default:h.usuario.username }}</td>
+          <td><span class="badge {% if h.tipo == 'margen' %}badge-ok{% else %}badge-info{% endif %}">{{ h.get_tipo_display }}</span></td>
+          <td>
+            {{ h.regla }}
+            {% if h.detalle %}
+              <details class="ajustes-detalle">
+                <summary>Ver ejemplos</summary>
+                <ul>
+                  {% for d in h.detalle %}
+                    <li><small>{{ d.sku }}</small> {{ d.nombre }}:
+                      {{ d.anterior }} → <strong>{{ d.nuevo }}</strong>
+                    </li>
+                  {% endfor %}
+                </ul>
+              </details>
+            {% endif %}
+          </td>
+          <td>
+            {% if h.categoria %}Categoría: {{ h.categoria }}{% else %}Todos los productos{% endif %}
+          </td>
+          <td class="col-num">{{ h.productos_afectados }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6">Aún no hay ajustes de precios registrados.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<!-- Vista previa (compartida por márgenes y personalizado) -->
+{% if vista_previa %}
+<div class="tarjeta ajustes-vista-previa" style="margin-top: 1.5rem;">
+  <h3>Vista previa — {{ vista_previa.regla }}</h3>
+  <p>
+    <strong>{{ vista_previa.total }}</strong> producto(s) cambiarían de precio
+    · <strong>{{ vista_previa.omitidos }}</strong> omitidos por protección (sin costo o bajo costo).
+  </p>
+  {% if vista_previa.filas %}
+    <table class="tabla-hover">
+      <thead><tr><th>SKU</th><th>Producto</th><th class="col-num">Precio anterior</th><th class="col-num">Precio nuevo</th></tr></thead>
+      <tbody>
+        {% for f in vista_previa.filas %}
+          <tr>
+            <td>{{ f.sku }}</td>
+            <td>{{ f.nombre }}</td>
+            <td class="col-num">${{ f.anterior }}</td>
+            <td class="col-num"><strong>${{ f.nuevo }}</strong></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if vista_previa.total > 15 %}
+      <p class="texto-suave">Mostrando los primeros 15 de {{ vista_previa.total }}.</p>
+    {% endif %}
+  {% else %}
+    <p class="texto-suave">Ningún producto cambiaría de precio con esta regla.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  // Buscador instantáneo fluido de la pestaña individual.
+  var buscador = document.getElementById("buscador-individual");
+  if (buscador) {
+    buscador.addEventListener("input", function () {
+      var texto = buscador.value.trim().toLowerCase();
+      var filas = document.querySelectorAll("#tabla-individual tr[data-busca]");
+      for (var i = 0; i < filas.length; i++) {
+        var fila = filas[i];
+        fila.style.display = !texto || fila.dataset.busca.indexOf(texto) !== -1 ? "" : "none";
+      }
+    });
+  }
+  // Muestra/oculta el selector de categoría según el alcance.
+  [["margen-alcance", "margen-categoria"], ["pers-alcance", "pers-categoria"]].forEach(function (par) {
+    var alcance = document.getElementById(par[0]);
+    var categoria = document.getElementById(par[1]);
+    if (!alcance || !categoria) return;
+    var actualizar = function () {
+      categoria.classList.toggle("oculto", alcance.value !== "categoria");
+    };
+    alcance.addEventListener("change", actualizar);
+    actualizar();
+  });
+})();
+</script>
+{% endblock %}

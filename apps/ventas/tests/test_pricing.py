@@ -70,3 +70,47 @@ def test_porcentaje_vacio_es_cero(vacio):
 
 def test_porcentaje_con_coma_decimal():
     assert normalizar_porcentaje("7,5") == D("7.5")
+
+
+# ---------------- Descuento por monto fijo ----------------
+
+
+def test_monto_descuento_sobre_subtotal():
+    t = calcular_totales([D("10000"), D("5000")], descuento_monto=D("1500"))
+    assert t.subtotal == D("15000")
+    assert t.descuento == D("1500")
+    assert t.total == D("13500")
+    # IVA recalculado sobre el total con descuento: 13500 - 13500/1.19 = 2155.46
+    assert t.iva == D("2155")
+
+
+def test_monto_y_pct_mutuamente_excluyentes():
+    with pytest.raises(DescuentoInvalido):
+        calcular_totales([D("10000")], 10, descuento_monto=D("500"))
+
+
+def test_monto_mayor_que_subtotal_rechazado():
+    with pytest.raises(DescuentoInvalido):
+        calcular_totales([D("5000")], descuento_monto=D("6000"))
+
+
+def test_monto_igual_al_subtotal_total_cero():
+    t = calcular_totales([D("5000")], descuento_monto=D("5000"))
+    assert (t.descuento, t.total, t.iva) == (D("5000"), D("0"), D("0"))
+
+
+def test_monto_se_redondea_a_peso_entero():
+    t = calcular_totales([D("1000")], descuento_monto="100.7")
+    assert t.descuento == D("101")
+
+
+@pytest.mark.parametrize("malo", [-5, "-1", "abc", "NaN", True])
+def test_monto_invalido(malo):
+    with pytest.raises(DescuentoInvalido):
+        calcular_totales([D("1000")], descuento_monto=malo)
+
+
+@pytest.mark.parametrize("vacio", [None, "", 0, "0"])
+def test_monto_vacio_es_cero(vacio):
+    t = calcular_totales([D("1000")], descuento_monto=vacio)
+    assert t.descuento == D("0")

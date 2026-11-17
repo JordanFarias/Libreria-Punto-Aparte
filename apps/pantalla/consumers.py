@@ -6,8 +6,14 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from apps.usuarios.permisos import ADMIN, VENDEDOR
 from apps.ventas.carrito import armar_lineas, modelo_producto, normalizar_items
-from apps.ventas.excepciones import CarritoInvalido, ReglaPendiente, StockInsuficiente
-from apps.ventas.pricing import calcular_totales
+from apps.ventas.descuentos import cotizar
+from apps.ventas.excepciones import (
+    CarritoInvalido,
+    DescuentoInvalido,
+    ReglaPendiente,
+    StockInsuficiente,
+)
+from apps.ventas.pricing import normalizar_monto_descuento, normalizar_porcentaje
 
 from . import servicios
 
@@ -46,13 +52,29 @@ class CajeroConsumer(AsyncJsonWebsocketConsumer):
         if tipo == "cancelar":
             await self._publicar({"tipo": "reposo"})
             return
+        if tipo == "pausada":
+            # El cajero pausó la venta para atender a otro cliente.
+            await self._publicar({
+                "tipo": "pausada",
+                "n_items": int(content.get("n_items") or 0),
+                "hora": str(content.get("hora") or ""),
+            })
+            return
         if tipo != "carrito":
             await self._error("Mensaje invalido")
             return
 
         try:
-            payload = await self._armar_payload(content.get("items"))
-        except (CarritoInvalido, StockInsuficiente, ReglaPendiente) as exc:
+            payload = await self._armar_payload(
+                content.get("items"),
+                descuento_pct=content.get("descuento_pct", 0),
+                descuento_monto=content.get("descuento_monto"),
+                usuario=self.scope.get("user"),
+                descuento_general_id=content.get("descuento_general_id"),
+                sin_descuento_ids=content.get("sin_descuento_ids"),
+            )
+        except (CarritoInvalido, StockInsuficiente, ReglaPendiente,
+                DescuentoInvalido) as exc:
             await self._error(str(exc))
             return
         except Exception:  # noqa: BLE001 - nunca cerrar el socket por un dato malo
@@ -73,10 +95,22 @@ class CajeroConsumer(AsyncJsonWebsocketConsumer):
         await self.send_json({"tipo": "error", "mensaje": mensaje})
 
     @database_sync_to_async
-    def _armar_payload(self, items):
+    def _armar_payload(self, items, descuento_pct=0, descuento_monto=None,
+                       usuario=None, descuento_general_id=None, sin_descuento_ids=None):
         cantidades = normalizar_items(items or [])
         if not cantidades:
             return {"tipo": "reposo"}
+
+        pct = normalizar_porcentaje(descuento_pct)
+        monto = (
+            normalizar_monto_descuento(descuento_monto)
+            if descuento_monto not in (None, "", 0, "0")
+            else None
+        )
+        if (pct > 0 or (monto is not None and monto > 0)) and getattr(
+            usuario, "rol", None
+        ) != ADMIN:
+            raise DescuentoInvalido("Solo un administrador puede aplicar descuentos")
 
         productos = {
             p.pk: p
@@ -85,22 +119,33 @@ class CajeroConsumer(AsyncJsonWebsocketConsumer):
             .order_by("pk")
         }
         lineas = armar_lineas(cantidades, productos)
-        totales = calcular_totales((linea.subtotal for linea in lineas))
+        lineas, totales = cotizar(
+            lineas, pct, descuento_monto=monto,
+            descuento_general_id=descuento_general_id, sin_descuento_ids=sin_descuento_ids,
+        )
         if totales.iva_pendiente:
             raise ReglaPendiente("La regla de IVA aun no esta definida")
 
         return {
             "tipo": "carrito",
+            "estado": "activa",
             "items": [
                 {
                     "nombre": linea.producto.nombre,
                     "foto_url": _url_imagen(linea.producto),
                     "cantidad": linea.cantidad,
                     "precio": int(linea.precio_unitario),
-                    "subtotal": int(linea.subtotal),
+                    "descuento": int(linea.descuento),
+                    "descuento_porcentaje": str(linea.descuento_porcentaje),
+                    "descuento_nombre": linea.descuento_nombre,
+                    "subtotal": int(linea.total),
                 }
                 for linea in lineas
             ],
+            "subtotal": int(totales.subtotal),
+            "descuento": int(totales.descuento),
+            "neto": int(totales.total - totales.iva),
+            "iva": int(totales.iva),
             "total": int(totales.total),
         }
 

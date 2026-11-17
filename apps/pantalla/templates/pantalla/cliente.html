@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pantalla del cliente — Punto Aparte</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
-  <link rel="stylesheet" href="{% static 'css/base.css' %}">
-  <link rel="stylesheet" href="{% static 'css/pantalla.css' %}">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}?v=20261115-descuentos">
+  <link rel="stylesheet" href="{% static 'css/pantalla.css' %}?v=20261115-descuentos">
 </head>
 <body class="pantalla-body">
   <div id="pantalla-cliente"
@@ -16,6 +16,7 @@
        data-logo="{% static 'img/logo.svg' %}"
        aria-live="polite">
 
+    <!-- ============ REPOSO: carrusel de promociones ============ -->
     <section id="estado-reposo" class="pantalla-estado pantalla-reposo">
       <div id="carrusel" class="pantalla-carrusel">
         <img class="pantalla-logo" src="{% static 'img/logo.svg' %}" alt="Librería Punto Aparte">
@@ -23,18 +24,52 @@
       <p class="pantalla-bienvenida">Bienvenido/a a Librería Punto Aparte</p>
     </section>
 
-    <section id="estado-venta" class="pantalla-estado pantalla-venta" hidden>
-      <h1 class="pantalla-titulo">Tu compra</h1>
-      <ul id="lista-carrito" class="pantalla-lista"></ul>
-      <p class="pantalla-total">
-        <span>Total</span>
-        <strong id="total-venta">$0</strong>
-      </p>
+    <!-- ============ VENTA ACTIVA: 60% ticket · 40% total ============ -->
+    <section id="estado-venta" class="pantalla-venta" hidden>
+      <div class="pv-cuerpo">
+        <div class="pv-izquierda">
+          <header class="pv-cabecera">
+            <img class="pv-logo" src="{% static 'img/logo.svg' %}" alt="">
+            <div class="pv-cabecera-texto">
+              <h1 class="pv-titulo">Librería Punto Aparte</h1>
+              <p id="pv-estado-texto" class="pv-estado-texto">Atendiendo su compra…</p>
+            </div>
+          </header>
+          <ul id="lista-carrito" class="pv-lista"></ul>
+        </div>
+
+        <aside class="pv-derecha">
+          <p class="pv-total-et">Total a pagar</p>
+          <p id="total-venta" class="pv-total">$0</p>
+          <dl class="pv-desglose">
+            <dt>Subtotal</dt><dd id="pv-subtotal">$0</dd>
+            <dt>Descuentos</dt><dd id="pv-descuento">$0</dd>
+            <dt>Neto</dt><dd id="pv-neto">$0</dd>
+            <dt>IVA (19%)</dt><dd id="pv-iva">$0</dd>
+          </dl>
+          <div id="pv-promo" class="pv-promo" hidden>
+            <img id="pv-promo-img" src="" alt="">
+          </div>
+        </aside>
+      </div>
     </section>
 
+    <!-- ============ VENTA PAUSADA ============ -->
+    <section id="estado-pausada" class="pantalla-estado pantalla-pausada" hidden>
+      <p class="pausada-icono">⏸</p>
+      <p class="pausada-titulo">Su compra está en espera</p>
+      <p id="pausada-detalle" class="pausada-detalle"></p>
+      <p class="pausada-aviso">El cajero atenderá al siguiente cliente y volverá en un momento.</p>
+    </section>
+
+    <!-- ============ GRACIAS: resumen del pago ============ -->
     <section id="estado-gracias" class="pantalla-estado pantalla-gracias" hidden>
-      <p class="pantalla-gracias-titulo">¡Gracias por tu compra!</p>
-      <p class="pantalla-gracias-total" id="total-gracias">$0</p>
+      <div class="pantalla-gracias-card">
+        <p class="pantalla-gracias-titulo">¡Gracias por su compra!</p>
+        <p class="pantalla-gracias-total" id="total-gracias">$0</p>
+        <dl id="pv-pagos" class="pv-pagos" hidden></dl>
+        <p id="pv-vuelto" class="pv-vuelto" hidden></p>
+      </div>
     </section>
 
     <div id="pantalla-reconectando" class="pantalla-reconectando" hidden role="status">
@@ -43,6 +78,6 @@
     </div>
   </div>
 
-  <script src="{% static 'js/pantalla.js' %}"></script>
+  <script src="{% static 'js/pantalla.js' %}?v=20261115-descuentos"></script>
 </body>
 </html>
