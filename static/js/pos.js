@@ -95,6 +95,7 @@
   var TIPOS_TARJETA = [["debito", "Débito"], ["credito", "Crédito"], ["prepago", "Prepago"]];
 
   // ---------- estado ----------
+  var listaIAId = null;
   var lineas = []; // [{producto_id, sku, nombre, cantidad, precio_unitario, subtotal, stock}]
   var totales = { subtotal: "0", descuento: "0", iva: "0", total: "0", iva_pendiente: false };
   var descuentoPct = "0";
@@ -371,11 +372,13 @@
     lineas = [];
     totales = { subtotal: "0", descuento: "0", iva: "0", total: "0", iva_pendiente: false };
     dibujar();
-    toast("Venta cancelada: el carrito quedó vacío.");
+    listaIAId = null;
+      toast("Venta cancelada: el carrito quedó vacío.");
     enfocarBuscador();
   }
 
   function dibujar() {
+    if (!lineas.length) listaIAId = null;
     elCarrito.textContent = "";
     var nItems = 0;
     if (!lineas.length) {
@@ -742,6 +745,7 @@
     if (!lineas.length) return;
     try {
       var venta = {
+        lista_ia_id: listaIAId,
         items: itemsActuales(),
         nombres: lineas.map(function (l) {
           return { producto_id: l.producto_id, nombre: l.nombre, cantidad: l.cantidad };
@@ -793,6 +797,7 @@
           // No retirar la venta en espera hasta validar y guardar el intercambio.
           if (lineas.length) {
             lista.push({
+              lista_ia_id: listaIAId,
               items: itemsActuales(),
               nombres: lineas.map(function (l) { return {producto_id: l.producto_id, nombre: l.nombre, cantidad: l.cantidad}; }),
               descuento_pct: descuentoPct, descuento_monto: descuentoMonto,
@@ -806,6 +811,7 @@
           guardarEspera(lista);
           restaurarOpciones(opciones);
           descuentosConfirmados = opcionesDescuento();
+          listaIAId = venta.lista_ia_id || null;
           lineas = r.lineas;
           totales = r;
           seleccionado = null;
@@ -1310,6 +1316,7 @@
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", "X-CSRFToken": tokenCsrf() },
         body: JSON.stringify({
+          lista_ia_id: listaIAId,
           items: itemsActuales(),
           descuento_pct: descuentoPct,
           descuento_general_id: descuentoGeneralId,
@@ -1330,6 +1337,7 @@
         .then(respuestaJson)
         .then(function (doc) {
           cobrando = false;
+          listaIAId = null;
           elModalCobro.close();
           limpiarError();
           limpiarDescuento();
@@ -1418,7 +1426,106 @@
     },
   };
 
+
+  // Paquetes reutilizables: las cargas se serializan con las operaciones del POS.
+  var modalListas = document.getElementById('pos-modal-listas');
+  var buscarListas = document.getElementById('pos-listas-buscar');
+  var resultadosListas = document.getElementById('pos-listas-resultados');
+  var estadoListas = document.getElementById('pos-listas-estado');
+  var agregarLista = document.getElementById('pos-listas-agregar');
+  var elegidoTicket = null, controladorListas = null, temporizadorListas;
+
+  function buscarTickets() {
+    if (controladorListas) controladorListas.abort();
+    controladorListas = new AbortController();
+    elegidoTicket = null;
+    agregarLista.disabled = true;
+    resultadosListas.textContent = '';
+    estadoListas.textContent = 'Buscando tickets…';
+    fetch('/listas/api/tickets/?q=' + encodeURIComponent(buscarListas.value), {
+      credentials: 'same-origin', signal: controladorListas.signal
+    }).then(respuestaJson).then(function (datos) {
+      estadoListas.textContent = datos.resultados.length ? 'Selecciona un ticket.' : 'No hay tickets activos con esta búsqueda.';
+      datos.resultados.forEach(function (ticket) {
+        var etiqueta = el('label', 'pos-lista-opcion');
+        var radio = document.createElement('input');
+        radio.type = 'radio'; radio.name = 'ticket-rapido'; radio.value = ticket.id;
+        radio.addEventListener('change', function () { elegidoTicket = ticket.id; agregarLista.disabled = false; });
+        etiqueta.appendChild(radio);
+        etiqueta.appendChild(el('span', '', ticket.codigo + ' · ' + ticket.nombre + ' · ' + ticket.productos + ' productos · ' + ticket.unidades + ' unidades · ' + dinero(ticket.total)));
+        resultadosListas.appendChild(etiqueta);
+      });
+    }).catch(function (error) { if (error.name !== 'AbortError') estadoListas.textContent = error.message; });
+  }
+  document.getElementById('pos-btn-listas').addEventListener('click', function () {
+    modalListas.showModal(); buscarListas.focus(); buscarTickets();
+  });
+  document.getElementById('pos-listas-cerrar').addEventListener('click', function () { modalListas.close(); });
+  modalListas.addEventListener('close', function () { if (controladorListas) controladorListas.abort(); clearTimeout(temporizadorListas); });
+  buscarListas.addEventListener('input', function () {
+    if (controladorListas) controladorListas.abort();
+    elegidoTicket = null; agregarLista.disabled = true;
+    clearTimeout(temporizadorListas); temporizadorListas = setTimeout(buscarTickets, 200);
+  });
+  function cargarPaquete(tipo, id) {
+    cola = cola.then(function () {
+      agregarLista.disabled = true;
+      var datos = {items: itemsActuales()}; datos[tipo] = id;
+      return fetch('/listas/api/cargar/', {
+        method: 'POST', credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': tokenCsrf()},
+        body: JSON.stringify(datos)
+      }).then(respuestaJson).then(function (respuesta) {
+        return aplicarAhora(respuesta.items, function () {
+          var aviso = document.getElementById('pos-listas-aviso');
+          aviso.textContent = '';
+          aviso.appendChild(el('strong', '', respuesta.agregados + ' unidades añadidas al carrito.'));
+          if (respuesta.avisos.length) {
+            var lista = document.createElement('ul');
+            respuesta.avisos.forEach(function (texto) { lista.appendChild(el('li', '', texto)); });
+            aviso.appendChild(lista);
+          }
+          aviso.hidden = false;
+          modalListas.close();
+          toast(respuesta.agregados ? 'Lista añadida al carrito.' : 'No se añadieron productos. Revisa el aviso de disponibilidad.', !respuesta.agregados);
+          // La plantilla nunca se vincula a un cobro único: se puede reutilizar.
+          if (tipo === 'lista_id') listaIAId = null;
+          var url = new URL(window.location.href);
+          url.searchParams.delete('lista_id'); url.searchParams.delete('ticket_id');
+          window.history.replaceState({}, '', url.pathname + url.search);
+        });
+      }).catch(function (error) {
+        mostrarError(error.message); estadoListas.textContent = error.message;
+      }).finally(function () { agregarLista.disabled = !elegidoTicket; });
+    });
+    return cola;
+  }
+  agregarLista.addEventListener('click', function () { if (elegidoTicket) cargarPaquete('ticket_id', elegidoTicket); });
+  var parametrosPaquete = new URLSearchParams(window.location.search);
+  ['lista_id', 'ticket_id'].some(function (tipo) {
+    var valor = parametrosPaquete.get(tipo);
+    if (!valor) return false;
+    if (/^[1-9][0-9]*$/.test(valor) && Number.isSafeInteger(Number(valor))) cargarPaquete(tipo, Number(valor));
+    else mostrarError('Identificador de lista inválido.');
+    return true;
+  });
+
   dibujar();
   recargarGrilla("");
+  if (new URLSearchParams(window.location.search).has("lista_ia")) {
+    cola = cola.then(function () {
+      return fetch('/listas/importar-pos/', {
+        method: 'POST', credentials: 'same-origin',
+        headers: {'X-CSRFToken': tokenCsrf()}
+      }).then(respuestaJson).then(function (datos) {
+        if (!datos.items.length) return;
+        return aplicarAhora(datos.items, function () {
+          listaIAId = datos.lista_id;
+          toast('Lista IA cargada. Revisa los productos antes de cobrar.');
+          window.history.replaceState({}, '', window.location.pathname);
+        });
+      }).catch(function (e) { mostrarError(e.message); });
+    });
+  }
   enfocarBuscador();
 })();

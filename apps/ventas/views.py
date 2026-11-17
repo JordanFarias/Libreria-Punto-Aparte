@@ -265,7 +265,18 @@ def api_cobrar(request):
         return _error("Solicitud inválida", 400)
 
     try:
-        venta = crear_venta(
+        from apps.listas.servicios import cobrar_lista
+        lista_id = datos.get("lista_ia_id")
+        cobrar = crear_venta
+        if lista_id:
+            if isinstance(lista_id, bool) or not str(lista_id).isdigit():
+                return _error("Identificador de lista inválido", 400)
+            from apps.listas.models import ListaEscolar
+            if not ListaEscolar.objects.filter(pk=lista_id).exists():
+                return _error("Lista inexistente", 400)
+            def cobrar(usuario, items, pagos, **kwargs):
+                return cobrar_lista(usuario, lista_id, items, pagos, **kwargs)
+        venta = cobrar(
             request.user,
             datos.get("items", []),
             datos.get("pagos", []),

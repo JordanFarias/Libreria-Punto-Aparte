@@ -26,6 +26,7 @@
       {% include "componentes/icono.html" with nombre="promociones" %}
     </a>
 
+    <a href="{% url 'listas:procesar' %}" title="Listas IA" aria-label="Listas IA" class="{% if ns == 'listas' %}activo{% endif %}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M7 3h10v3H7zM7 5H4v16h16V5h-3M8 11h8M8 15h8M8 18h5"/></svg></a>
     {% if user.es_admin %}
       <a href="{% url 'reportes:inicio' %}" title="Reportes"
          class="{% if ns == 'reportes' %}activo{% endif %}">
@@ -66,6 +67,11 @@
       <a href="{% url 'usuarios:inicio' %}" class="activo">Resumen / Dashboard</a>
 
     {# ---------- Punto de Venta ---------- #}
+    {% elif ns == 'listas' %}
+      <p class="sidebar-subpanel-titulo">Listas IA</p>
+      <a href="{% url 'listas:tickets' %}" class="{% if vn == 'listas:tickets' or vn == 'listas:ticket_editar' %}activo{% endif %}">Tickets / Listas Rápidas</a>
+      <a href="{% url 'listas:procesar' %}" class="{% if vn == 'listas:procesar' %}activo{% endif %}">Procesar Lista (IA)</a>
+      <a href="{% url 'listas:historial' %}" class="{% if vn == 'listas:historial' %}activo{% endif %}">Historial de Listas</a>
     {% elif ns == 'ventas' %}
       <p class="sidebar-subpanel-titulo">Punto de Venta</p>
       <a href="{% url 'ventas:pos' %}" class="{% if vn == 'ventas:pos' %}activo{% endif %}">Terminal POS</a>

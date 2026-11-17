@@ -5,6 +5,7 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 urlpatterns = [
+    path("listas/", include("apps.listas.urls")),
     path("admin/", admin.site.urls),
     path("usuarios/", include("apps.usuarios.urls")),
     path("inventario/", include("apps.inventario.urls")),

@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "apps.usuarios",
     "apps.inventario",
     "apps.ventas",
+    "apps.listas",
     "apps.clientes",
     "apps.pantalla",
     "apps.reportes",
@@ -139,3 +140,7 @@ RUTAS_PUBLICAS = [
     "/static/",
     "/media/",
 ]
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+LECTOR_LISTAS = "apps.listas.lector_gemini.LectorGemini"
+
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
