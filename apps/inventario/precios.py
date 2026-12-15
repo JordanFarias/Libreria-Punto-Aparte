@@ -1,11 +1,10 @@
 """Lógica de ajustes de precios masivos e individuales.
 
 Todos los cálculos usan ``Decimal`` y redondean a pesos chilenos enteros
-(``Decimal("1")`` con ``ROUND_HALF_UP``). Las fórmulas del pestañado de
-margen son:
+(``Decimal("1")`` con ``ROUND_HALF_UP``).
 
-- **Margen % sobre el precio de venta**: ``precio = costo / (1 - margen)``
-- **Recargo % sobre el costo**: ``precio = costo * (1 + recargo)``
+El ajuste porcentual de precios sube o baja el ``precio_venta`` actual de
+cada producto en el porcentaje indicado, sin fórmulas de margen ni costo.
 """
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -49,42 +48,45 @@ def _fila(producto, anterior, nuevo):
     }
 
 
-def calcular_margen(productos, porcentaje, formula, omitir):
-    """Devuelve (cambios, omitidos) para el ajuste de margen.
+def _texto_porcentaje(valor):
+    """Presenta ``10.00`` como ``10`` sin notación científica."""
+    return format(_decimal(valor).normalize(), "f")
 
-    ``cambios`` es una lista de ``(producto, precio_anterior, precio_nuevo)``
-    con el precio nuevo ya redondeado a pesos enteros.
-    Valida estrictamente que si precio_costo <= 0, el producto se omita automáticamente
-    para evitar que jamás asigne $0.
+
+def calcular_margen(productos, porcentaje, sentido, omitir):
+    """Sube o baja el precio de venta actual en ``porcentaje``.
+
+    ``sentido`` acepta ``subir``/``aumentar`` o ``bajar``/``disminuir``.
+    Devuelve ``(cambios, omitidos)`` con los precios redondeados a pesos.
     """
     porcentaje = _decimal(porcentaje)
-    if not (0 < porcentaje < 100):
-        raise ValueError("El porcentaje debe estar entre 0 y 100 (exclusivo).")
+    if porcentaje <= CERO:
+        raise ValueError("El porcentaje debe ser mayor a cero.")
+    if sentido not in ("subir", "aumentar", "bajar", "disminuir"):
+        raise ValueError("La acción debe ser subir o bajar precios.")
+    subir = sentido in ("subir", "aumentar")
+    if not subir and porcentaje > Decimal("100"):
+        raise ValueError("Para bajar precios el porcentaje no puede superar 100%.")
 
-    factor_recargo = CERO + porcentaje / Decimal("100")
+    factor = porcentaje / Decimal("100")
     cambios = []
     omitidos = 0
     for producto in productos:
-        costo = producto.precio_costo
-        if costo <= CERO:
-            omitidos += 1
-            continue
-
-        if formula == "margen":
-            nuevo = costo / (CERO + 1 - factor_recargo)
-        else:  # recargo sobre el costo
-            nuevo = costo * (CERO + 1 + factor_recargo)
+        anterior = producto.precio_venta
+        variacion = anterior * factor
+        nuevo = anterior + variacion if subir else anterior - variacion
         nuevo = _cuantizar(nuevo)
 
-        if omitir and nuevo < costo:
+        if nuevo < CERO:
             omitidos += 1
             continue
-        if nuevo <= CERO:
+        # Protección: la venta nueva no puede quedar bajo el costo.
+        if omitir and producto.precio_costo > CERO and nuevo < producto.precio_costo:
             omitidos += 1
             continue
-        if nuevo == producto.precio_venta:
+        if nuevo == anterior:
             continue
-        cambios.append((producto, producto.precio_venta, nuevo))
+        cambios.append((producto, anterior, nuevo))
     return cambios, omitidos
 
 
@@ -168,19 +170,20 @@ def _aplicar_cambios(cambios, campo_db, usuario, tipo, alcance, categoria, regla
     return len(cambios)
 
 
-def aplicar_margen(usuario, alcance, categoria_id, porcentaje, formula, omitir):
-    """Aplica el margen objetivo y devuelve (aplicados, omitidos)."""
+def aplicar_margen(usuario, alcance, categoria_id, porcentaje, sentido, omitir):
+    """Aplica el ajuste porcentual y devuelve (aplicados, omitidos)."""
     productos = _productos_de_alcance(alcance, categoria_id)
     categoria = (
         Categoria.objects.get(pk=categoria_id)
         if alcance == "categoria" and categoria_id
         else None
     )
-    cambios, omitidos = calcular_margen(productos, porcentaje, formula, omitir)
-    if formula == "margen":
-        regla = f"Margen {porcentaje}% sobre el precio de venta"
-    else:
-        regla = f"Recargo {porcentaje}% sobre el costo"
+    cambios, omitidos = calcular_margen(productos, porcentaje, sentido, omitir)
+    accion = "Subir" if sentido in ("subir", "aumentar") else "Bajar"
+    regla = (
+        f"{accion} precios {_texto_porcentaje(porcentaje)}% "
+        "sobre el precio de venta actual"
+    )
     aplicados = _aplicar_cambios(
         cambios, "precio_venta", usuario, HistorialCambioPrecio.Tipo.MARGEN,
         alcance, categoria, regla,

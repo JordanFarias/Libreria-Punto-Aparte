@@ -17,25 +17,26 @@
     </a>
 
     <a href="{% url 'inventario:inicio' %}" title="Inventario"
-       class="{% if ns == 'inventario' %}activo{% endif %}">
+       class="{% if ns == 'inventario' and url_name != 'descuentos' and url_name != 'descuento_crear' and url_name != 'descuento_editar' and vn != 'inventario:precios' and vn != 'inventario:precios_individual' and vn != 'inventario:precios_margen' and vn != 'inventario:precios_personalizado' %}activo{% endif %}">
       {% include "componentes/icono.html" with nombre="inventario" %}
     </a>
 
+    {% if user.es_admin %}
+    <a href="{% url 'inventario:descuentos' %}" title="Precios y Promociones"
+       class="{% if ns == 'pantalla_admin' or url_name == 'descuentos' or url_name == 'descuento_crear' or url_name == 'descuento_editar' or vn == 'inventario:precios' or vn == 'inventario:precios_individual' or vn == 'inventario:precios_margen' or vn == 'inventario:precios_personalizado' %}activo{% endif %}">
+      {% include "componentes/icono.html" with nombre="etiqueta" %}
+    </a>
+    {% else %}
     <a href="{% url 'pantalla_admin:lista' %}" title="Promociones de Pantalla"
        class="{% if ns == 'pantalla_admin' %}activo{% endif %}">
-      {% include "componentes/icono.html" with nombre="promociones" %}
+      {% include "componentes/icono.html" with nombre="etiqueta" %}
     </a>
+    {% endif %}
 
-    <a href="{% url 'listas:procesar' %}" title="Listas IA" aria-label="Listas IA" class="{% if ns == 'listas' %}activo{% endif %}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M7 3h10v3H7zM7 5H4v16h16V5h-3M8 11h8M8 15h8M8 18h5"/></svg></a>
     {% if user.es_admin %}
       <a href="{% url 'reportes:inicio' %}" title="Reportes"
          class="{% if ns == 'reportes' %}activo{% endif %}">
         {% include "componentes/icono.html" with nombre="reportes" %}
-      </a>
-
-      <a href="{% url 'usuarios:gestion' %}" title="Usuarios"
-         class="{% if ns == 'usuarios' and vn != 'usuarios:inicio' and vn != 'usuarios:mi_cuenta_password' or ns == 'pantalla' or ns == 'pantalla_admin' %}activo{% endif %}">
-        {% include "componentes/icono.html" with nombre="usuarios" %}
       </a>
 
       <a href="{% url 'auditoria:inicio' %}" title="Auditoría"
@@ -46,7 +47,8 @@
 
       <span class="sidebar-rail-pie">
         {% if user.es_admin %}
-        <a href="{% url 'usuarios:mi_cuenta_password' %}" title="Mi cuenta">
+        <a href="{% url 'usuarios:mi_cuenta_password' %}" title="Mi cuenta"
+           class="{% if ns == 'usuarios' %}activo{% endif %}">
           {% include "componentes/icono.html" with nombre="usuarios" %}
         </a>
         {% endif %}
@@ -65,21 +67,27 @@
     {% if vn == 'usuarios:inicio' %}
       <p class="sidebar-subpanel-titulo">Inicio</p>
       <a href="{% url 'usuarios:inicio' %}" class="activo">Resumen / Dashboard</a>
+      <a href="{% url 'pantalla:cliente' %}" target="_blank" rel="noopener">Pantalla Cliente</a>
 
     {# ---------- Punto de Venta ---------- #}
-    {% elif ns == 'listas' %}
-      <p class="sidebar-subpanel-titulo">Listas IA</p>
-      <a href="{% url 'listas:tickets' %}" class="{% if vn == 'listas:tickets' or vn == 'listas:ticket_editar' %}activo{% endif %}">Tickets / Listas Rápidas</a>
-      <a href="{% url 'listas:procesar' %}" class="{% if vn == 'listas:procesar' %}activo{% endif %}">Procesar Lista (IA)</a>
-      <a href="{% url 'listas:historial' %}" class="{% if vn == 'listas:historial' %}activo{% endif %}">Historial de Listas</a>
     {% elif ns == 'ventas' %}
       <p class="sidebar-subpanel-titulo">Punto de Venta</p>
       <a href="{% url 'ventas:pos' %}" class="{% if vn == 'ventas:pos' %}activo{% endif %}">Terminal POS</a>
       <a href="{% url 'ventas:historial' %}"
          class="{% if vn == 'ventas:historial' and not request.GET.tipo and not request.GET.hoy %}activo{% endif %}">Historial de Ventas</a>
-      <a href="{% url 'ventas:historial' %}?tipo=boleta"
-         class="{% if vn == 'ventas:historial' and request.GET.tipo %}activo{% endif %}">Boletas y Facturas</a>
       <a href="{% url 'pantalla:cliente' %}" target="_blank" rel="noopener">Pantalla del Cliente</a>
+
+    {# ---------- Precios y Promociones ---------- #}
+    {% elif ns == 'pantalla_admin' or url_name == 'descuentos' or url_name == 'descuento_crear' or url_name == 'descuento_editar' or vn == 'inventario:precios' or vn == 'inventario:precios_individual' or vn == 'inventario:precios_margen' or vn == 'inventario:precios_personalizado' %}
+      <p class="sidebar-subpanel-titulo">Precios y Promociones</p>
+      {% if user.es_admin %}
+        <a href="{% url 'inventario:descuentos' %}"
+           class="{% if url_name == 'descuentos' or url_name == 'descuento_crear' or url_name == 'descuento_editar' %}activo{% endif %}">Descuentos</a>
+        <a href="{% url 'inventario:precios' %}"
+           class="{% if 'inventario:precios' in vn %}activo{% endif %}">Ajustes de Precios</a>
+      {% endif %}
+      <a href="{% url 'pantalla_admin:lista' %}"
+         class="{% if ns == 'pantalla_admin' %}activo{% endif %}">Promociones de Pantalla</a>
 
     {# ---------- Inventario ---------- #}
     {% elif ns == 'inventario' %}
@@ -88,10 +96,6 @@
       <a href="{% url 'inventario:reportar_merma' %}"
          class="{% if vn == 'inventario:reportar_merma' %}activo{% endif %}">Reportar Merma</a>
       {% if user.es_admin %}
-        <a href="{% url 'inventario:descuentos' %}"
-           class="{% if url_name == 'descuentos' or url_name == 'descuento_crear' or url_name == 'descuento_editar' %}activo{% endif %}">Descuentos</a>
-        <a href="{% url 'inventario:precios' %}"
-           class="{% if vn == 'inventario:precios' %}activo{% endif %}">Ajustes de Precios</a>
         <a href="{% url 'inventario:categorias' %}"
            class="{% if vn == 'inventario:categorias' %}activo{% endif %}">Categorías</a>
         <a href="{% url 'inventario:marcas' %}"
@@ -107,26 +111,26 @@
       <a href="{% url 'reportes:inventario' %}"
          class="{% if vn == 'reportes:inventario' %}activo{% endif %}">Reporte de Inventario</a>
 
-    {# ---------- Promociones (usuarios autenticados) ---------- #}
-    {% elif ns == 'pantalla_admin' %}
-      <p class="sidebar-subpanel-titulo">Promociones de Pantalla</p>
-      <a href="{% url 'pantalla_admin:lista' %}"
-         class="{% if url_name == 'lista' %}activo{% endif %}">Promociones de Pantalla</a>
-
-    {# ---------- Usuarios (admin) ---------- #}
-    {% elif ns == 'usuarios' and vn != 'usuarios:inicio' and vn != 'usuarios:mi_cuenta_password' or ns == 'pantalla' %}
-      <p class="sidebar-subpanel-titulo">Usuarios</p>
-      <a href="{% url 'usuarios:gestion' %}"
-         class="{% if vn == 'usuarios:gestion' %}activo{% endif %}">Gestión de Cuentas</a>
-      <a href="{% url 'usuarios:gestion_crear' %}"
-         class="{% if vn == 'usuarios:gestion_crear' %}activo{% endif %}">Crear Usuario</a>
-      <a href="{% url 'pantalla_admin:lista' %}"
-         class="{% if url_name == 'pantalla_admin:lista' or url_name == 'pantalla_admin:crear' or url_name == 'pantalla_admin:editar' %}activo{% endif %}">Promociones de Pantalla</a>
+    {# ---------- Mi Cuenta ---------- #}
+    {% elif ns == 'usuarios' %}
+      <p class="sidebar-subpanel-titulo">Mi Cuenta</p>
+      <a href="{% url 'usuarios:mi_cuenta_password' %}"
+         class="{% if vn == 'usuarios:mi_cuenta_password' %}activo{% endif %}">Cambiar Contraseña</a>
+      {% if user.es_admin %}
+        <a href="{% url 'usuarios:gestion' %}"
+           class="{% if vn == 'usuarios:gestion' %}activo{% endif %}">Gestión de Cuentas</a>
+        <a href="{% url 'usuarios:gestion_crear' %}"
+           class="{% if vn == 'usuarios:gestion_crear' %}activo{% endif %}">Crear Usuario</a>
+      {% endif %}
 
     {# ---------- Auditoría (admin) ---------- #}
     {% elif ns == 'auditoria' %}
       <p class="sidebar-subpanel-titulo">Auditoría</p>
-      <a href="{% url 'auditoria:inicio' %}" class="activo">Registro de Eventos</a>
+      <a href="{% url 'auditoria:inicio' %}"
+         class="{% if vn == 'auditoria:inicio' and not request.GET.tipo %}activo{% endif %}">Registro de Eventos</a>
+      <a href="{% url 'ventas:historial' %}">Historial de Ventas</a>
+      <a href="{% url 'auditoria:mermas' %}"
+         class="{% if vn == 'auditoria:mermas' %}activo{% endif %}">Historial de Merma</a>
 
     {% endif %}
   </nav>

@@ -27,7 +27,6 @@ INSTALLED_APPS = [
     "apps.usuarios",
     "apps.inventario",
     "apps.ventas",
-    "apps.listas",
     "apps.clientes",
     "apps.pantalla",
     "apps.reportes",
@@ -90,6 +89,15 @@ DATABASES = {
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
 MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "punto_aparte")
 
+# Integración con el Analizador de Listas (Cloudflare).
+# El token nunca se expone al navegador: solo lo usa el cliente HTTP del servidor.
+ANALYZER_API_URL = os.getenv("ANALYZER_API_URL", "").strip().rstrip("/")
+ANALYZER_API_TOKEN = os.getenv("ANALYZER_API_TOKEN", "").strip()
+try:
+    ANALYZER_API_TIMEOUT = max(1, int(os.getenv("ANALYZER_API_TIMEOUT", "8")))
+except ValueError:
+    ANALYZER_API_TIMEOUT = 8
+
 # Usuario personalizado (RBAC)
 AUTH_USER_MODEL = "usuarios.Usuario"
 
@@ -140,7 +148,3 @@ RUTAS_PUBLICAS = [
     "/static/",
     "/media/",
 ]
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-LECTOR_LISTAS = "apps.listas.lector_gemini.LectorGemini"
-
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")

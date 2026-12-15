@@ -75,6 +75,11 @@ class Venta(models.Model):
         BOLETA = "boleta", "Boleta Electrónica"
         FACTURA = "factura", "Factura Electrónica"
 
+    class NotificacionTicket(models.TextChoices):
+        NO_APLICA = "no_aplica", "No aplica"
+        PENDIENTE = "pendiente", "Pendiente"
+        CONFIRMADA = "confirmada", "Confirmada"
+
     creada = models.DateTimeField("fecha de creación", auto_now_add=True)
     vendedor = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="ventas"
@@ -109,6 +114,15 @@ class Venta(models.Model):
         on_delete=models.PROTECT,
         related_name="ventas_anuladas",
     )
+
+    # Ticket del Analizador de Listas asociado a la venta (opcional).
+    ticket_analizador = models.CharField(max_length=160, blank=True, db_index=True)
+    ticket_notificacion = models.CharField(
+        max_length=12,
+        choices=NotificacionTicket.choices,
+        default=NotificacionTicket.NO_APLICA,
+    )
+    ticket_notificado_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-creada", "-id"]
@@ -149,6 +163,18 @@ class Venta(models.Model):
                     & ~Q(direccion_receptor="")
                 ),
                 name="venta_factura_con_datos",
+            ),
+            # Un ticket del analizador solo puede venderse una vez en el POS.
+            models.UniqueConstraint(
+                fields=["ticket_analizador"],
+                condition=~Q(ticket_analizador=""),
+                name="venta_ticket_analizador_unico",
+            ),
+            # Si hay estado de notificación, debe existir el código del ticket.
+            models.CheckConstraint(
+                condition=Q(ticket_notificacion="no_aplica")
+                | ~Q(ticket_analizador=""),
+                name="venta_ticket_notificacion_con_codigo",
             ),
         ]
 

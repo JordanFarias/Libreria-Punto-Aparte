@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}Punto Aparte{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
-  <link rel="stylesheet" href="{% static 'css/base.css' %}?v=20261113">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}?v=20261203">
   {% block extra_css %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% if user.is_authenticated %}{% if user.es_admin %}layout-admin{% else %}layout-vendedor{% endif %}{% endif %}{% endblock %}">

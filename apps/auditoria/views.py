@@ -41,6 +41,18 @@ class PaginaAuditoria:
 
 
 @rol_requerido("admin")
+def historial_merma(request):
+    """
+    Historial de merma / stock dañado: reutiliza el registro de eventos
+    de auditoría filtrando por el tipo 'merma_stock'.
+    """
+    data = request.GET.copy()
+    data["tipo"] = "merma_stock"
+    request.GET = data
+    return auditoria_lista(request)
+
+
+@rol_requerido("admin")
 def auditoria_lista(request):
     """
     Lista de eventos de auditoría almacenados en MongoDB.

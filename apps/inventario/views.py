@@ -442,7 +442,17 @@ def ajustes_precios(request):
     tab = request.GET.get("tab", "individual")
     if tab not in PESTANAS:
         tab = "individual"
-    return render(request, "inventario/ajustes_precios.html", _contexto_ajustes(tab))
+    extra = {}
+    # El POST redirige acá; la vista previa viaja en sesión para no reenviar el formulario.
+    pendiente = request.session.pop("precios_ajuste", None)
+    if pendiente and pendiente.get("tab") == tab:
+        extra["vista_previa"] = pendiente.get("vista_previa")
+        extra["post"] = pendiente.get("post", {})
+    return render(
+        request,
+        "inventario/ajustes_precios.html",
+        _contexto_ajustes(tab, **extra),
+    )
 
 
 @rol_requerido(ADMIN)
@@ -512,16 +522,17 @@ def _previsualizar(request, tipo):
     omitir = request.POST.get("omitir") == "1"
     try:
         if tipo == HistorialCambioPrecio.Tipo.MARGEN:
+            sentido = request.POST.get("sentido", "subir")
             cambios, omitidos = precios.calcular_margen(
                 productos,
                 request.POST.get("porcentaje"),
-                request.POST.get("formula", "margen"),
+                sentido,
                 omitir,
             )
+            accion = "Subir" if sentido in ("subir", "aumentar") else "Bajar"
             regla = (
-                f"Margen {request.POST.get('porcentaje')}% sobre el precio de venta"
-                if request.POST.get("formula") == "margen"
-                else f"Recargo {request.POST.get('porcentaje')}% sobre el costo"
+                f"{accion} precios {request.POST.get('porcentaje')}% "
+                "sobre el precio de venta actual"
             )
         else:
             cambios, omitidos = precios.calcular_personalizado(
@@ -576,7 +587,7 @@ def _ejecutar_ajuste(request, tipo):
                     alcance,
                     categoria_id,
                     request.POST.get("porcentaje"),
-                    request.POST.get("formula", "margen"),
+                    request.POST.get("sentido", "subir"),
                     omitir,
                 )
             else:
@@ -615,19 +626,23 @@ def _ejecutar_ajuste(request, tipo):
     return resumen, alcance, categoria_id
 
 
+def _redirigir_ajustes(request, tab, resultado=None):
+    """Vuelve siempre por GET a la pestaña, guardando la vista previa en sesión."""
+    if resultado is not None:
+        resumen, alcance, categoria_id = resultado
+        request.session["precios_ajuste"] = {
+            "tab": tab,
+            "vista_previa": resumen,
+            "post": {"alcance": alcance, "categoria": categoria_id},
+        }
+    return redirect(f"{reverse('inventario:precios')}?tab={tab}")
+
+
 @rol_requerido(ADMIN)
 @require_POST
 def precios_margen(request):
     resultado = _ejecutar_ajuste(request, HistorialCambioPrecio.Tipo.MARGEN)
-    if resultado is None:
-        return redirect("inventario:precios")
-    resumen, alcance, categoria_id = resultado
-    contexto = _contexto_ajustes(
-        "margen",
-        vista_previa=resumen,
-        post={"alcance": alcance, "categoria": categoria_id},
-    )
-    return render(request, "inventario/ajustes_precios.html", contexto)
+    return _redirigir_ajustes(request, "margen", resultado)
 
 
 @rol_requerido(ADMIN)
@@ -636,15 +651,7 @@ def precios_personalizado(request):
     resultado = _ejecutar_ajuste(
         request, HistorialCambioPrecio.Tipo.PERSONALIZADO
     )
-    if resultado is None:
-        return redirect("inventario:precios")
-    resumen, alcance, categoria_id = resultado
-    contexto = _contexto_ajustes(
-        "personalizado",
-        vista_previa=resumen,
-        post={"alcance": alcance, "categoria": categoria_id},
-    )
-    return render(request, "inventario/ajustes_precios.html", contexto)
+    return _redirigir_ajustes(request, "personalizado", resultado)
 
 
 @rol_requerido(ADMIN, VENDEDOR)
