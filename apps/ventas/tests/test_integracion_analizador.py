@@ -40,9 +40,8 @@ class RespuestaFalsa:
 
 @pytest.fixture
 def ajustes(settings):
-    settings.ANALYZER_API_URL = "https://analizador.test"
-    settings.ANALYZER_API_TOKEN = "token-secreto"
-    settings.ANALYZER_API_TIMEOUT = 8
+    settings.URL_COTIZADOR = "https://analizador.test"
+    settings.TOKEN_INTEGRACION = "token-secreto"
 
 
 @pytest.fixture

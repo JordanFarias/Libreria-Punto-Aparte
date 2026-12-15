@@ -4,8 +4,12 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from apps.inventario import api as inventario_api
+
 urlpatterns = [
     path("admin/", admin.site.urls),
+    # Endpoint público (token Bearer) para consultar stock desde el cotizador.
+    path("api/integracion/stock", inventario_api.consultar_stock),
     path("usuarios/", include("apps.usuarios.urls")),
     path("inventario/", include("apps.inventario.urls")),
     path("ventas/", include("apps.ventas.urls")),

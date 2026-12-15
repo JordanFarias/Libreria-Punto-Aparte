@@ -1560,7 +1560,7 @@
     elBtnReintentar.hidden = true;
     elBtnReintentar.disabled = false;
     elBtnReintentar.dataset.url = "";
-    if (doc.ticket_analizador) {
+    if (doc.codigo_ticket) {
       elTicketNotificacion.hidden = false;
       if (doc.ticket_notificacion === "pendiente") {
         elTicketNotificacion.classList.add("pos-ticket-incidencias");
@@ -1570,7 +1570,7 @@
         elBtnReintentar.dataset.url = doc.ticket_reintento_url || "";
       } else {
         elTicketNotificacion.textContent =
-          "Ticket " + doc.ticket_analizador + " notificado al analizador.";
+          "Ticket " + doc.codigo_ticket + " notificado al cotizador.";
       }
     }
     elModalTicket.showModal();

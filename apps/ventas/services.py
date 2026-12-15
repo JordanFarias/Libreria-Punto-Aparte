@@ -189,7 +189,7 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
         if ticket:
             # La restricción única de la base es la última defensa ante dos cajas
             # que intenten vender el mismo ticket al mismo tiempo.
-            if Venta.objects.filter(ticket_analizador=ticket).exists():
+            if Venta.objects.filter(codigo_ticket=ticket).exists():
                 raise TicketYaVendido(
                     "El ticket del analizador ya está asociado a otra venta"
                 )
@@ -227,7 +227,7 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
             razon_social=documento["razon_social"],
             giro=documento["giro"],
             direccion_receptor=documento["direccion_receptor"],
-            ticket_analizador=ticket,
+            codigo_ticket=ticket,
             ticket_notificacion=(
                 Venta.NotificacionTicket.PENDIENTE
                 if ticket
@@ -300,6 +300,7 @@ def notificar_ticket_venta(venta_id, codigo):
             "No se pudo notificar el ticket %s para la venta %s", codigo, venta_id
         )
         Venta.objects.filter(pk=venta_id).update(
+            aviso_cotizador=False,
             ticket_notificacion=Venta.NotificacionTicket.PENDIENTE,
             ticket_notificado_en=None,
         )
@@ -307,6 +308,7 @@ def notificar_ticket_venta(venta_id, codigo):
 
     if resultado.confirmada:
         Venta.objects.filter(pk=venta_id).update(
+            aviso_cotizador=True,
             ticket_notificacion=Venta.NotificacionTicket.CONFIRMADA,
             ticket_notificado_en=timezone.now(),
         )
@@ -319,6 +321,7 @@ def notificar_ticket_venta(venta_id, codigo):
         resultado.detalle,
     )
     Venta.objects.filter(pk=venta_id).update(
+        aviso_cotizador=False,
         ticket_notificacion=Venta.NotificacionTicket.PENDIENTE,
         ticket_notificado_en=None,
     )
@@ -327,11 +330,11 @@ def notificar_ticket_venta(venta_id, codigo):
 
 def reintentar_ticket_venta(venta):
     """Reintenta la notificación de una venta ya registrada."""
-    if not venta.ticket_analizador:
-        raise TicketInvalido("La venta no tiene un ticket del analizador")
+    if not venta.codigo_ticket:
+        raise TicketInvalido("La venta no tiene un ticket del cotizador")
     if venta.ticket_notificacion == Venta.NotificacionTicket.CONFIRMADA:
         return "confirmada"
-    return notificar_ticket_venta(venta.pk, venta.ticket_analizador)
+    return notificar_ticket_venta(venta.pk, venta.codigo_ticket)
 
 
 def anular_venta(venta, usuario, motivo, autorizador=None):

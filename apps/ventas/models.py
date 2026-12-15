@@ -115,8 +115,10 @@ class Venta(models.Model):
         related_name="ventas_anuladas",
     )
 
-    # Ticket del Analizador de Listas asociado a la venta (opcional).
-    ticket_analizador = models.CharField(max_length=160, blank=True, db_index=True)
+    # Ticket del cotizador externo asociado a la venta (opcional).
+    codigo_ticket = models.CharField(max_length=40, blank=True, db_index=True)
+    # True solo cuando el cotizador confirmó la venta como PAGADA.
+    aviso_cotizador = models.BooleanField(default=False)
     ticket_notificacion = models.CharField(
         max_length=12,
         choices=NotificacionTicket.choices,
@@ -164,16 +166,16 @@ class Venta(models.Model):
                 ),
                 name="venta_factura_con_datos",
             ),
-            # Un ticket del analizador solo puede venderse una vez en el POS.
+            # Un ticket del cotizador solo puede venderse una vez en el POS.
             models.UniqueConstraint(
-                fields=["ticket_analizador"],
-                condition=~Q(ticket_analizador=""),
-                name="venta_ticket_analizador_unico",
+                fields=["codigo_ticket"],
+                condition=~Q(codigo_ticket=""),
+                name="venta_codigo_ticket_unico",
             ),
             # Si hay estado de notificación, debe existir el código del ticket.
             models.CheckConstraint(
                 condition=Q(ticket_notificacion="no_aplica")
-                | ~Q(ticket_analizador=""),
+                | ~Q(codigo_ticket=""),
                 name="venta_ticket_notificacion_con_codigo",
             ),
         ]

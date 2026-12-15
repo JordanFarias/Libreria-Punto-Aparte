@@ -1,10 +1,10 @@
-"""Cliente del Analizador de Listas (Cloudflare) usando solo la librería estándar.
+"""Cliente del cotizador externo usando solo la librería estándar.
 
 El POS consulta el ticket pendiente y, tras confirmar el cobro, avisa que la
 orden fue vendida. La venta local nunca depende de este servicio: los fallos de
 red se informan como notificación pendiente y se pueden reintentar.
 
-El token vive exclusivamente en el servidor (``ANALYZER_API_TOKEN``) y jamás se
+El token vive exclusivamente en el servidor (``TOKEN_INTEGRACION``) y jamás se
 devuelve al navegador.
 """
 from __future__ import annotations
@@ -24,10 +24,11 @@ from .carrito import modelo_producto
 
 logger = logging.getLogger(__name__)
 
-MAX_CODIGO = 160
+MAX_CODIGO = 40
 MAX_LINEAS = 100
 MAX_CANTIDAD = 9999
 MAX_RESPUESTA = 1_000_000
+TIMEOUT_COTIZADOR = 8
 
 
 class ErrorAnalizador(Exception):
@@ -117,8 +118,8 @@ def normalizar_codigo(codigo):
 
 
 def _configuracion():
-    url = (getattr(settings, "ANALYZER_API_URL", "") or "").strip()
-    token = (getattr(settings, "ANALYZER_API_TOKEN", "") or "").strip()
+    url = (getattr(settings, "URL_COTIZADOR", "") or "").strip()
+    token = (getattr(settings, "TOKEN_INTEGRACION", "") or "").strip()
     if not url or not token:
         raise AnalizadorNoConfigurado(
             "La integración con el Analizador de Listas no está configurada."
@@ -183,9 +184,8 @@ def _solicitar(metodo, url, payload=None):
         headers["Content-Type"] = "application/json; charset=utf-8"
 
     solicitud = urlrequest.Request(url, data=cuerpo, headers=headers, method=metodo)
-    timeout = getattr(settings, "ANALYZER_API_TIMEOUT", 8)
     try:
-        with _abrir_solicitud(solicitud, timeout=timeout) as respuesta:
+        with _abrir_solicitud(solicitud, timeout=TIMEOUT_COTIZADOR) as respuesta:
             status = getattr(respuesta, "status", None) or respuesta.getcode()
             datos = _leer(respuesta)
     except urlerror.HTTPError as exc:
@@ -221,9 +221,9 @@ def _validar_status(status, data):
     if 200 <= status < 300:
         return
     if status in (401, 403):
-        logger.error("El analizador rechazó el token configurado (HTTP %s).", status)
+        logger.error("El cotizador rechazó el token configurado (HTTP %s).", status)
         raise AnalizadorNoAutorizado(
-            "No se pudo autenticar con el Analizador de Listas."
+            _detalle(data, "No se pudo autenticar con el cotizador externo.")
         )
     if status == 404:
         raise TicketNoEncontrado(

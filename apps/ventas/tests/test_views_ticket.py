@@ -57,7 +57,7 @@ def test_consulta_ticket_requiere_login(client):
 def test_consulta_ticket_ok_sin_exponer_token(
     cliente_vendedor, monkeypatch, settings
 ):
-    settings.ANALYZER_API_TOKEN = "token-secreto"
+    settings.TOKEN_INTEGRACION = "token-secreto"
     monkeypatch.setattr(
         analizador, "obtener_ticket", lambda codigo: ticket_importado()
     )
@@ -135,11 +135,13 @@ def test_cobro_con_ticket_guarda_codigo_y_confirma(
 
     assert r.status_code == 201
     venta = Venta.objects.get(pk=r.json()["venta_id"])
-    assert venta.ticket_analizador == "T-0001"
+    assert venta.codigo_ticket == "T-0001"
+    assert venta.aviso_cotizador is True
     assert venta.ticket_notificacion == Venta.NotificacionTicket.CONFIRMADA
     assert venta.ticket_notificado_en is not None
     assert llamadas == [("T-0001", venta.pk)]
-    assert r.json()["ticket_analizador"] == "T-0001"
+    assert r.json()["codigo_ticket"] == "T-0001"
+    assert "aviso_cotizador" in r.json()
     assert r.json()["ticket_reintento_url"]
 
 
@@ -172,6 +174,7 @@ def test_fallo_del_analizador_no_revierte_la_venta(
     venta = Venta.objects.get(pk=r.json()["venta_id"])
     assert venta.ticket_notificacion == Venta.NotificacionTicket.PENDIENTE
     assert venta.ticket_notificado_en is None
+    assert venta.aviso_cotizador is False
     producto.refresh_from_db()
     assert producto.stock_actual == 3
 
@@ -183,7 +186,7 @@ def test_ticket_duplicado_409(
     venta_factory(
         vendedor,
         producto,
-        ticket_analizador="T-0001",
+        codigo_ticket="T-0001",
         ticket_notificacion=Venta.NotificacionTicket.PENDIENTE,
     )
     antes = Venta.objects.count()
@@ -212,7 +215,7 @@ def test_reintento_confirma_y_actualiza_estado(
     venta = venta_factory(
         vendedor,
         producto,
-        ticket_analizador="T-0001",
+        codigo_ticket="T-0001",
         ticket_notificacion=Venta.NotificacionTicket.PENDIENTE,
     )
     monkeypatch.setattr(
@@ -228,6 +231,7 @@ def test_reintento_confirma_y_actualiza_estado(
     assert r.status_code == 200
     assert r.json()["estado"] == "confirmada"
     venta.refresh_from_db()
+    assert venta.aviso_cotizador is True
     assert venta.ticket_notificacion == Venta.NotificacionTicket.CONFIRMADA
     assert venta.ticket_notificado_en is not None
 
@@ -239,7 +243,7 @@ def test_reintento_fallido_503_y_sigue_pendiente(
     venta = venta_factory(
         vendedor,
         producto,
-        ticket_analizador="T-0001",
+        codigo_ticket="T-0001",
         ticket_notificacion=Venta.NotificacionTicket.PENDIENTE,
     )
 
@@ -255,6 +259,7 @@ def test_reintento_fallido_503_y_sigue_pendiente(
     assert r.status_code == 503
     assert r.json()["estado"] == "pendiente"
     venta.refresh_from_db()
+    assert venta.aviso_cotizador is False
     assert venta.ticket_notificacion == Venta.NotificacionTicket.PENDIENTE
 
 
@@ -276,7 +281,7 @@ def test_reintento_ya_confirmado_es_idempotente(
     venta = venta_factory(
         vendedor,
         producto,
-        ticket_analizador="T-0001",
+        codigo_ticket="T-0001",
         ticket_notificacion=Venta.NotificacionTicket.CONFIRMADA,
     )
 
@@ -296,7 +301,7 @@ def test_reintento_solo_ventas_visibles(otro_vendedor, vendedor, crear_producto,
     venta = venta_factory(
         vendedor,
         producto,
-        ticket_analizador="T-0001",
+        codigo_ticket="T-0001",
         ticket_notificacion=Venta.NotificacionTicket.PENDIENTE,
     )
     cliente = Client()

@@ -216,12 +216,8 @@ def api_consultar_ticket(request, codigo):
         return _error(str(exc), 409)
     except integracion_analizador.TicketInvalido as exc:
         return _error(str(exc), 400)
-    except integracion_analizador.AnalizadorNoAutorizado:
-        return _error(
-            "No se pudo autenticar con el Analizador de Listas. "
-            "Revisa la configuración del servidor.",
-            503,
-        )
+    except integracion_analizador.AnalizadorNoAutorizado as exc:
+        return _error(str(exc), 503)
     except integracion_analizador.AnalizadorNoConfigurado as exc:
         return _error(str(exc), 503)
     except integracion_analizador.AnalizadorNoDisponible as exc:
@@ -233,11 +229,12 @@ def api_consultar_ticket(request, codigo):
 def _ticket_venta_json(venta):
     """Estado de la notificación del ticket para el comprobante del POS."""
     return {
-        "ticket_analizador": venta.ticket_analizador,
+        "codigo_ticket": venta.codigo_ticket,
+        "aviso_cotizador": venta.aviso_cotizador,
         "ticket_notificacion": venta.ticket_notificacion,
         "ticket_reintento_url": (
             reverse("ventas:api_reintentar_ticket", args=[venta.pk])
-            if venta.ticket_analizador
+            if venta.codigo_ticket
             else None
         ),
     }
@@ -344,9 +341,9 @@ def api_cobrar(request):
     except TicketYaVendido as exc:
         return _error(str(exc), 409)
     except IntegrityError as exc:
-        if "venta_ticket_analizador_unico" in str(exc):
+        if "venta_codigo_ticket_unico" in str(exc):
             return _error(
-                "El ticket del analizador ya está asociado a otra venta", 409
+                "El ticket del cotizador ya está asociado a otra venta", 409
             )
         raise
     except (CarritoInvalido, DescuentoInvalido, PagoInvalido) as exc:
@@ -355,7 +352,7 @@ def api_cobrar(request):
     # La notificación al analizador corre en on_commit; se relee para reflejar
     # si quedó confirmada o pendiente antes de responder al POS.
     venta.refresh_from_db(
-        fields=["ticket_notificacion", "ticket_notificado_en"]
+        fields=["aviso_cotizador", "ticket_notificacion", "ticket_notificado_en"]
     )
     documento = _documento_json(venta)
     documento["boleta_url"] = integraciones.url_boleta(venta)
@@ -367,8 +364,8 @@ def api_cobrar(request):
 def api_reintentar_ticket(request, pk):
     """POST /ventas/api/ventas/<pk>/reintentar-ticket/ — reintenta el aviso."""
     venta = get_object_or_404(_ventas_visibles(request.user), pk=pk)
-    if not venta.ticket_analizador:
-        return _error("La venta no tiene un ticket del analizador", 409)
+    if not venta.codigo_ticket:
+        return _error("La venta no tiene un ticket del cotizador", 409)
 
     try:
         estado = reintentar_ticket_venta(venta)
@@ -376,7 +373,7 @@ def api_reintentar_ticket(request, pk):
         return _error(str(exc), 409)
 
     venta.refresh_from_db(
-        fields=["ticket_notificacion", "ticket_notificado_en"]
+        fields=["aviso_cotizador", "ticket_notificacion", "ticket_notificado_en"]
     )
     return JsonResponse(
         {

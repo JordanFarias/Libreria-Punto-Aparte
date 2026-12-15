@@ -2,12 +2,22 @@
 API REST de inventario para el POS.
 Contrato consumido por el módulo de ventas (Darek).
 """
+import hmac
+import json
+
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Case, IntegerField, Q, Value, When
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
 from .models import Producto
+
+MAX_ITEMS_STOCK = 100
+DETALLE_NO_AUTORIZADO = "No autorizado."
+DETALLE_DATOS_INVALIDOS = "Datos invalidos."
 
 
 def _serializar_producto(producto):
@@ -85,3 +95,69 @@ def obtener_por_codigo(request, codigo):
         )
 
     return JsonResponse(_serializar_producto(producto))
+
+
+def _token_autorizado(request):
+    """Valida ``Authorization: Bearer <TOKEN_INTEGRACION>`` en tiempo constante."""
+    esperado = (getattr(settings, "TOKEN_INTEGRACION", "") or "").strip()
+    if not esperado:
+        return False
+    cabecera = request.headers.get("Authorization", "")
+    partes = cabecera.split(" ", 1)
+    if len(partes) != 2 or partes[0].lower() != "bearer":
+        return False
+    token = partes[1].strip()
+    if not token:
+        return False
+    return hmac.compare_digest(token.encode("utf-8"), esperado.encode("utf-8"))
+
+
+@csrf_exempt
+@require_POST
+def consultar_stock(request):
+    """POST /api/integracion/stock — stock y estado para el cotizador externo.
+
+    Espera ``{"items": [{"sku": "...", "barcode": "..."}]}`` y responde con un
+    resultado por ítem, conservando el orden recibido.
+    """
+    if not _token_autorizado(request):
+        return JsonResponse({"detalle": DETALLE_NO_AUTORIZADO}, status=401)
+
+    try:
+        datos = json.loads(request.body or b"{}")
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"detalle": DETALLE_DATOS_INVALIDOS}, status=400)
+
+    items = datos.get("items") if isinstance(datos, dict) else None
+    if (
+        not isinstance(items, list)
+        or not 1 <= len(items) <= MAX_ITEMS_STOCK
+        or any(not isinstance(item, dict) for item in items)
+    ):
+        return JsonResponse({"detalle": DETALLE_DATOS_INVALIDOS}, status=400)
+
+    resultados = []
+    for index, item in enumerate(items):
+        sku = str(item.get("sku") or "").strip()
+        barcode = str(item.get("barcode") or "").strip()
+
+        producto = Producto.objects.filter(sku=sku).first() if sku else None
+        if producto is None and barcode:
+            producto = Producto.objects.filter(codigo_barras=barcode).first()
+
+        if producto is None:
+            resultados.append(
+                {"index": index, "found": False, "reason": "not_found"}
+            )
+            continue
+
+        resultados.append(
+            {
+                "index": index,
+                "found": True,
+                "stock": max(int(producto.stock_actual), 0),
+                "active": bool(producto.activo),
+            }
+        )
+
+    return JsonResponse({"results": resultados})

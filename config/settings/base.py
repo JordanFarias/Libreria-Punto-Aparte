@@ -89,14 +89,12 @@ DATABASES = {
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
 MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "punto_aparte")
 
-# Integración con el Analizador de Listas (Cloudflare).
+# Integración con el cotizador externo.
 # El token nunca se expone al navegador: solo lo usa el cliente HTTP del servidor.
-ANALYZER_API_URL = os.getenv("ANALYZER_API_URL", "").strip().rstrip("/")
-ANALYZER_API_TOKEN = os.getenv("ANALYZER_API_TOKEN", "").strip()
-try:
-    ANALYZER_API_TIMEOUT = max(1, int(os.getenv("ANALYZER_API_TIMEOUT", "8")))
-except ValueError:
-    ANALYZER_API_TIMEOUT = 8
+TOKEN_INTEGRACION = os.environ.get("TOKEN_INTEGRACION", "")
+URL_COTIZADOR = os.environ.get(
+    "URL_COTIZADOR", "https://libreria-analizador-api.yoposisi277.workers.dev"
+)
 
 # Usuario personalizado (RBAC)
 AUTH_USER_MODEL = "usuarios.Usuario"
@@ -145,6 +143,7 @@ RUTAS_PUBLICAS = [
     "/usuarios/login/",
     "/pantalla/cliente/",
     "/pantalla/api/promociones/",
+    "/api/integracion/",
     "/static/",
     "/media/",
 ]

@@ -32,3 +32,9 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
+
+# Integración con el cotizador externo (se hereda de base.py, se deja explícito).
+TOKEN_INTEGRACION = os.environ.get("TOKEN_INTEGRACION", "")
+URL_COTIZADOR = os.environ.get(
+    "URL_COTIZADOR", "https://libreria-analizador-api.yoposisi277.workers.dev"
+)
