@@ -7,7 +7,7 @@
 {% block body_class %}{% if user.es_admin %}layout-admin {% endif %}pos-page{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/pos.css' %}?v=20261115-descuentos">
+  <link rel="stylesheet" href="{% static 'css/pos.css' %}?v=20261117-tickets">
 {% endblock %}
 
 {% block contenido %}
@@ -17,6 +17,7 @@
          data-url-cobrar="{% url 'ventas:api_cobrar' %}"
          data-url-historial="{% url 'ventas:api_historial_hoy' %}"
          data-url-boleta="{% url 'ventas:api_boleta' pk=0 %}"
+         data-url-ticket="{% url 'ventas:api_consultar_ticket' codigo='__CODIGO__' %}"
          data-puede-descontar="{% if puede_descontar %}1{% endif %}">
   {% csrf_token %}
 
@@ -35,6 +36,10 @@
         {% endfor %}
       </div>
       <div class="pos-barra-acciones">
+        <button type="button" id="pos-btn-ticket" class="pos-btn-sec"
+                title="Cargar Lista / Ticket del analizador (F3)">
+          Cargar Lista / Ticket
+        </button>
         <button type="button" id="pos-btn-espera" class="pos-btn-espera" hidden
                 title="Recuperar una venta en espera">
           Ventas en espera <span id="pos-espera-n" class="pos-chip-espera">0</span>
@@ -60,6 +65,11 @@
   <aside class="pos-derecha" aria-label="Carrito de la venta">
     <header class="pos-carrito-cab">
       <h2>Ticket actual</h2>
+      <span id="pos-ticket-chip" class="pos-chip pos-ticket-chip" hidden>
+        <span id="pos-ticket-chip-texto"></span>
+        <button type="button" id="pos-ticket-chip-x"
+                aria-label="Desvincular el ticket del analizador">✕</button>
+      </span>
       <span id="pos-carrito-n" class="pos-chip">0 ítems</span>
     </header>
 
@@ -224,7 +234,6 @@
     </div>
   </dialog>
 
-  {# ======================= MODAL VENTAS EN ESPERA ======================= #}
   <dialog id="pos-modal-espera" class="pos-modal pos-modal-chico"
           aria-labelledby="pos-espera-titulo">
     <h2 id="pos-espera-titulo">Ventas en espera</h2>
@@ -233,6 +242,28 @@
     <div id="pos-espera-lista" class="pos-espera-lista"></div>
     <div class="pos-modal-acciones">
       <button type="button" id="pos-espera-cerrar" class="pos-btn-sec">Cerrar (Esc)</button>
+    </div>
+  </dialog>
+
+  {# ============== MODAL CARGAR LISTA / TICKET DEL ANALIZADOR ============== #}
+  <dialog id="pos-modal-ticket-analizador" class="pos-modal pos-modal-chico"
+          aria-labelledby="pos-ticket-analizador-titulo">
+    <h2 id="pos-ticket-analizador-titulo">Cargar Lista / Ticket</h2>
+    <p class="pos-modal-sub">
+      Escanea o escribe el código del ticket (ej. T-0001) y presiona Enter.
+      Se cargarán los productos disponibles; las incidencias se muestran sin
+      bloquear el resto del ticket.
+    </p>
+    <label class="pos-desc-opcion">Código de ticket
+      <input id="pos-ticket-codigo" type="text" autocomplete="off"
+             placeholder="T-0001" maxlength="160">
+    </label>
+    <div id="pos-ticket-estado" class="pos-modal-sub" role="status"></div>
+    <div id="pos-ticket-incidencias" class="pos-ticket-incidencias" role="alert" hidden></div>
+    <div class="pos-modal-acciones">
+      <button type="button" id="pos-ticket-cancelar" class="pos-btn-sec">Cancelar (Esc)</button>
+      <button type="button" id="pos-ticket-agregar" class="pos-btn-sec" hidden>Agregar al carrito</button>
+      <button type="button" id="pos-ticket-cargar" class="pos-btn-cobrar">Cargar</button>
     </div>
   </dialog>
 
@@ -261,7 +292,9 @@
   <dialog id="pos-modal-ticket" class="pos-modal pos-modal-ticket" aria-labelledby="pos-ticket-titulo">
     <h2 id="pos-ticket-titulo" class="pos-solo-lector">Documento emitido</h2>
     <div id="pos-ticket" class="ticket"></div>
+    <div id="pos-ticket-notificacion" class="pos-modal-sub" role="status" hidden></div>
     <div class="pos-modal-acciones pos-acciones-ticket">
+      <button type="button" id="pos-ticket-reintentar" class="pos-btn-sec" hidden>Reintentar aviso</button>
       <button type="button" id="pos-ticket-imprimir" class="pos-btn-sec">Imprimir Boleta/Factura</button>
       <button type="button" id="pos-ticket-nueva" class="pos-btn-cobrar">Cerrar / Nueva Venta (No imprimir)</button>
     </div>
@@ -272,6 +305,6 @@
 {% endblock %}
 
 {% block extra_js %}
-  <script src="{% static 'js/pos.js' %}?v=20261115-descuentos"></script>
-  <script src="{% static 'js/pantalla_cajero.js' %}?v=20261115-descuentos"></script>
+  <script src="{% static 'js/pos.js' %}?v=20261212-ticket-analizador"></script>
+  <script src="{% static 'js/pantalla_cajero.js' %}?v=20261117-tickets"></script>
 {% endblock %}

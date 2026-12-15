@@ -45,3 +45,11 @@ class MotivoObligatorio(ErrorDeVentas):
 
 class DocumentoInvalido(ErrorDeVentas):
     """Boleta/Factura mal formada: tipo desconocido o receptor inválido."""
+
+
+class TicketInvalido(ErrorDeVentas):
+    """El código del ticket del analizador viene mal formado."""
+
+
+class TicketYaVendido(ErrorDeVentas):
+    """El ticket del analizador ya está asociado a otra venta local."""

@@ -17,6 +17,7 @@
   var URL_COBRAR = raiz.dataset.urlCobrar;
   var URL_HISTORIAL = raiz.dataset.urlHistorial;
   var URL_BOLETA = raiz.dataset.urlBoleta || ""; // /ventas/0/boleta/ → se reemplaza el 0
+  var URL_TICKET = raiz.dataset.urlTicket || ""; // .../__CODIGO__/ → se reemplaza el código
 
   var elBuscador = document.getElementById("pos-buscador");
   var elSugerencias = document.getElementById("pos-sugerencias");
@@ -34,6 +35,21 @@
   var elCobrar = document.getElementById("pos-cobrar");
   var elCancelarVenta = document.getElementById("pos-cancelar-venta");
   var elBtnHistorial = document.getElementById("pos-btn-historial");
+
+  // Ticket del analizador: botón, modal y chip del carrito.
+  var elBtnTicket = document.getElementById("pos-btn-ticket");
+  var elModalTicketAnalizador = document.getElementById("pos-modal-ticket-analizador");
+  var elTicketCodigo = document.getElementById("pos-ticket-codigo");
+  var elTicketEstado = document.getElementById("pos-ticket-estado");
+  var elTicketIncidencias = document.getElementById("pos-ticket-incidencias");
+  var elTicketCargar = document.getElementById("pos-ticket-cargar");
+  var elTicketAgregar = document.getElementById("pos-ticket-agregar");
+  var elTicketCancelar = document.getElementById("pos-ticket-cancelar");
+  var elTicketChip = document.getElementById("pos-ticket-chip");
+  var elTicketChipTexto = document.getElementById("pos-ticket-chip-texto");
+  var elTicketChipX = document.getElementById("pos-ticket-chip-x");
+  var elTicketNotificacion = document.getElementById("pos-ticket-notificacion");
+  var elBtnReintentar = document.getElementById("pos-ticket-reintentar");
 
   // Descuento (% o monto fijo), nota de venta y ventas en espera.
   var puedeDescontar = raiz.dataset.puedeDescontar === "1";
@@ -112,6 +128,80 @@
   var pagos = []; // [{medio, monto, tipo_tarjeta, codigo_autorizacion}]
   var cobrando = false;
   var LLAVE_ESPERA = "pos_ventas_en_espera";
+  var LLAVE_CARRITO = "pos_carrito_actual"; // persistencia del carrito actual
+
+  // Ticket del analizador asociado al carrito actual.
+  var ticketActivo = null;
+  var ticketPendiente = null; // líneas consultadas pendientes de confirmar
+  var ticketPendienteCodigo = null;
+  var ticketIncidencias = [];
+
+  // --- persistencia localStorage ---
+  function guardarCarrito() {
+    try {
+      var estado = {
+        items: itemsActuales(),
+        nombres: lineas.map(function (l) {
+          return { producto_id: l.producto_id, nombre: l.nombre, cantidad: l.cantidad };
+        }),
+        descuento_pct: descuentoPct,
+        descuento_general_id: descuentoGeneralId,
+        sin_descuento_ids: sinDescuentoIds.slice(),
+        descuento_monto: descuentoMonto,
+        nota: notaVenta,
+        ticket: ticketActivo,
+        n: lineas.reduce(function (s, l) { return s + l.cantidad; }, 0),
+        hora: new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }),
+        fecha: new Date().toLocaleDateString("es-CL"),
+      };
+      localStorage.setItem(LLAVE_CARRITO, JSON.stringify(estado));
+    } catch (e) {
+      // Si falla localStorage, no bloqueamos la UI
+    }
+  }
+
+  function cargarCarritoGuardado() {
+    try {
+      var raw = localStorage.getItem(LLAVE_CARRITO);
+      if (!raw) return null;
+      var estado = JSON.parse(raw);
+      // Validar estructura mínima
+      if (!estado || !Array.isArray(estado.items)) return null;
+      return estado;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function limpiarCarritoGuardado() {
+    try {
+      localStorage.removeItem(LLAVE_CARRITO);
+    } catch (e) { }
+  }
+
+  function restaurarCarrito(estado) {
+    if (!estado) return;
+    var opciones = {
+      pct: estado.descuento_pct || "0",
+      monto: estado.descuento_monto || "0",
+      general: estado.descuento_general_id || null,
+      omitidos: estado.sin_descuento_ids || []
+    };
+    return calcularEnServidor(estado.items, opciones.pct, opciones.monto, opciones.general, opciones.omitidos)
+      .then(function (r) {
+        restaurarOpciones(opciones);
+        descuentosConfirmados = opcionesDescuento();
+        lineas = r.lineas;
+        totales = r;
+        seleccionado = null;
+        notaVenta = estado.nota || "";
+        ticketActivo = estado.ticket || null;
+        limpiarError();
+        toast("Carrito restaurado (" + estado.n + " ítems).");
+      }).catch(function (e) {
+        mostrarError("No se pudo restaurar el carrito. " + e.message);
+      }).finally(function () { dibujar(); enfocarBuscador(); });
+  }
 
   // ---------- utilidades ----------
 
@@ -210,18 +300,6 @@
       card.type = "button";
       card.dataset.id = String(p.id);
 
-      var portada = el("span", "pos-card-portada");
-      if (p.foto) {
-        var img = el("img");
-        img.src = p.foto;
-        img.alt = "";
-        img.loading = "lazy";
-        portada.appendChild(img);
-      } else {
-        portada.appendChild(el("span", "pos-card-inicial", p.nombre.charAt(0).toUpperCase()));
-      }
-      card.appendChild(portada);
-
       card.appendChild(el("span", "pos-card-nombre", p.nombre));
       card.appendChild(el("span", "pos-card-meta", p.sku + (p.categoria ? " · " + p.categoria : "")));
       var pie = el("span", "pos-card-pie");
@@ -282,7 +360,7 @@
     sinDescuentoIds = opciones.omitidos.slice();
   }
 
-  function aplicarAhora(items, despues, opciones) {
+  function aplicarAhora(items, despues, opciones, alFallar) {
     opciones = opciones || opcionesDescuento();
     return calcularEnServidor(items, opciones.pct, opciones.monto, opciones.general, opciones.omitidos)
       .then(function (r) {
@@ -297,17 +375,23 @@
         descuentosConfirmados = opcionesDescuento();
         limpiarError();
         dibujar();
+        if (lineas.length) {
+          guardarCarrito();
+        } else {
+          limpiarCarritoGuardado();
+        }
         if (despues) despues();
       }).catch(function (e) {
         restaurarOpciones(descuentosConfirmados);
         mostrarError(e.message);
         dibujar();
+        if (alFallar) alFallar(e);
       });
   }
 
-  function aplicar(items, despues) {
+  function aplicar(items, despues, alFallar) {
     var opciones = opcionesDescuento();
-    cola = cola.then(function () { return aplicarAhora(items, despues, opciones); });
+    cola = cola.then(function () { return aplicarAhora(items, despues, opciones, alFallar); });
     return cola;
   }
 
@@ -366,18 +450,25 @@
     seleccionado = null;
     limpiarDescuento();
     notaVenta = "";
+    ticketActivo = null;
+    ticketPendiente = null;
+    ticketPendienteCodigo = null;
+    ticketIncidencias = [];
     sinDescuentoIds = [];
     descuentosConfirmados = opcionesDescuento();
     lineas = [];
     totales = { subtotal: "0", descuento: "0", iva: "0", total: "0", iva_pendiente: false };
+    limpiarCarritoGuardado();
     dibujar();
-    toast("Venta cancelada: el carrito quedó vacío.");
+      toast("Venta cancelada: el carrito quedó vacío.");
     enfocarBuscador();
   }
 
   function dibujar() {
     elCarrito.textContent = "";
     var nItems = 0;
+    elTicketChip.hidden = !ticketActivo;
+    if (ticketActivo) elTicketChipTexto.textContent = "Ticket " + ticketActivo;
     if (!lineas.length) {
       elCarrito.appendChild(el("p", "pos-carrito-vacio",
         "Sin productos. Escanea o busca para agregar."));
@@ -502,6 +593,7 @@
           sin_descuento_ids: sinDescuentoIds.slice(),
           descuento_monto: descuentoMonto,
           nota: notaVenta,
+          ticket: ticketActivo,
           estado: lineas.length ? "activa" : "inactiva",
         },
       })
@@ -751,6 +843,7 @@
         sin_descuento_ids: sinDescuentoIds.slice(),
         descuento_monto: descuentoMonto,
         nota: notaVenta,
+        ticket: ticketActivo,
         n: lineas.reduce(function (s, l) { return s + l.cantidad; }, 0),
         hora: new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }),
         fecha: new Date().toLocaleDateString("es-CL"),
@@ -765,6 +858,7 @@
       // El carrito vive en el cliente. No encolar aplicar() desde la propia cola:
       // esa promesa esperaría a sí misma y bloquearía todas las operaciones.
       lineas = [];
+      ticketActivo = null;
       sinDescuentoIds = [];
       descuentosConfirmados = opcionesDescuento();
       totales = { subtotal: "0", descuento: "0", iva: "0", total: "0", iva_pendiente: false };
@@ -797,7 +891,8 @@
               nombres: lineas.map(function (l) { return {producto_id: l.producto_id, nombre: l.nombre, cantidad: l.cantidad}; }),
               descuento_pct: descuentoPct, descuento_monto: descuentoMonto,
               descuento_general_id: descuentoGeneralId, sin_descuento_ids: sinDescuentoIds.slice(),
-              nota: notaVenta, n: lineas.reduce(function (s, l) { return s + l.cantidad; }, 0),
+              nota: notaVenta, ticket: ticketActivo,
+              n: lineas.reduce(function (s, l) { return s + l.cantidad; }, 0),
               hora: new Date().toLocaleTimeString("es-CL", {hour: "2-digit", minute: "2-digit"}),
               fecha: new Date().toLocaleDateString("es-CL")
             });
@@ -810,6 +905,7 @@
           totales = r;
           seleccionado = null;
           notaVenta = venta.nota || "";
+          ticketActivo = venta.ticket || null;
           limpiarError();
           toast("Venta recuperada (" + venta.n + " ítems).");
         }).catch(function (e) {
@@ -858,6 +954,235 @@
   elBtnEspera.addEventListener("click", abrirEspera);
   document.getElementById("pos-espera-cerrar").addEventListener("click", function () {
     elModalEspera.close();
+    enfocarBuscador();
+  });
+
+  // ---------- ticket del analizador ----------
+
+  function urlTicket(codigo) {
+    return URL_TICKET.replace("__CODIGO__", encodeURIComponent(codigo));
+  }
+
+  function textoIncidencias(incidencias) {
+    return incidencias.map(function (i) {
+      var referencia = i.sku || i.codigo_barras || "ítem";
+      return referencia + " · " + i.detalle;
+    });
+  }
+
+  function estadoTicket(texto, esError) {
+    elTicketEstado.textContent = texto || "";
+    elTicketEstado.classList.toggle("pos-error", Boolean(esError));
+    elTicketEstado.classList.toggle("pos-modal-sub", !esError);
+  }
+
+  function pintarIncidencias(incidencias) {
+    elTicketIncidencias.textContent = "";
+    if (!incidencias.length) {
+      elTicketIncidencias.hidden = true;
+      return;
+    }
+    elTicketIncidencias.appendChild(
+      el("strong", null, incidencias.length + " incidencia(s) del ticket:")
+    );
+    var lista = el("ul");
+    incidencias.slice(0, 8).forEach(function (i) {
+      var referencia = i.sku || i.codigo_barras || "ítem";
+      lista.appendChild(el("li", null, referencia + " · " + i.detalle));
+    });
+    if (incidencias.length > 8) {
+      lista.appendChild(el("li", null, "… y " + (incidencias.length - 8) + " más."));
+    }
+    elTicketIncidencias.appendChild(lista);
+    elTicketIncidencias.hidden = false;
+  }
+
+  function abrirTicketAnalizador() {
+    if (elModalTicketAnalizador.open) return;
+    ticketPendiente = null;
+    ticketPendienteCodigo = null;
+    ticketIncidencias = [];
+    elTicketCodigo.value = "";
+    estadoTicket("", false);
+    elTicketIncidencias.hidden = true;
+    elTicketIncidencias.textContent = "";
+    elTicketAgregar.hidden = true;
+    elTicketAgregar.disabled = false;
+    elTicketCargar.textContent = "Cargar";
+    elTicketCargar.disabled = false;
+    elModalTicketAnalizador.showModal();
+    elTicketCodigo.focus();
+  }
+
+  function cerrarTicketAnalizador() {
+    if (elModalTicketAnalizador.open) elModalTicketAnalizador.close();
+    ticketPendiente = null;
+    ticketPendienteCodigo = null;
+    enfocarBuscador();
+  }
+
+  function combinarItems(base, extra) {
+    var porId = {};
+    var orden = [];
+    base.forEach(function (i) {
+      if (!porId[i.producto_id]) {
+        porId[i.producto_id] = { producto_id: i.producto_id, cantidad: 0 };
+        orden.push(i.producto_id);
+      }
+      porId[i.producto_id].cantidad += i.cantidad;
+    });
+    extra.forEach(function (i) {
+      if (!porId[i.producto_id]) {
+        porId[i.producto_id] = { producto_id: i.producto_id, cantidad: 0 };
+        orden.push(i.producto_id);
+      }
+      porId[i.producto_id].cantidad += i.cantidad;
+    });
+    return orden.map(function (id) { return porId[id]; });
+  }
+
+  function aplicarTicket(modo) {
+    if (!ticketPendiente || !ticketPendiente.length) return;
+    var items = modo === "agregar"
+      ? combinarItems(itemsActuales(), ticketPendiente)
+      : ticketPendiente.slice();
+    var codigo = ticketPendienteCodigo;
+    var incidencias = ticketIncidencias.slice();
+
+    if (modo === "reemplazar") {
+      // Un ticket nuevo no arrastra el descuento manual del carrito anterior.
+      descuentoPct = "0";
+      descuentoMonto = "0";
+    }
+
+    elTicketCargar.disabled = true;
+    elTicketAgregar.disabled = true;
+    estadoTicket("Cargando productos al carrito…", false);
+    aplicar(items, function () {
+      ticketActivo = codigo;
+      guardarCarrito();
+      dibujar();
+      ticketPendiente = null;
+      ticketPendienteCodigo = null;
+      cerrarTicketAnalizador();
+      if (incidencias.length) {
+        toast("Ticket " + codigo + " cargado con " + incidencias.length + " incidencia(s).", true);
+        mostrarError("Ticket " + codigo + " · " + textoIncidencias(incidencias).join(" · "));
+      } else {
+        limpiarError();
+        toast("Ticket " + codigo + " cargado (" + items.length + " productos).");
+      }
+      enfocarBuscador();
+    }, function (e) {
+      estadoTicket((e && e.message) || "No se pudo cargar el ticket.", true);
+      elTicketCargar.disabled = false;
+      elTicketAgregar.disabled = false;
+    });
+  }
+
+  function prepararTicket(datos) {
+    var items = (datos.items || []).map(function (i) {
+      return { producto_id: i.producto_id, cantidad: i.cantidad };
+    });
+    var incidencias = datos.incidencias || [];
+    pintarIncidencias(incidencias);
+
+    if (!items.length) {
+      ticketPendiente = null;
+      ticketPendienteCodigo = null;
+      estadoTicket(
+        "No hay productos disponibles para este ticket. Revisa las incidencias.",
+        true
+      );
+      return;
+    }
+
+    ticketPendiente = items;
+    ticketPendienteCodigo = datos.numero_ticket;
+    ticketIncidencias = incidencias;
+
+    var resumen = "Ticket " + datos.numero_ticket + ": " + items.length +
+      " producto(s) disponibles.";
+    if (incidencias.length) {
+      resumen += " Se cargarán solo los disponibles (" + incidencias.length +
+        " incidencia(s)).";
+    }
+    estadoTicket(resumen, false);
+
+    if (!lineas.length) {
+      // Carrito vacío: se carga directo, como al escanear un producto.
+      aplicarTicket("reemplazar");
+      return;
+    }
+
+    // Ya hay productos: el cajero elige reemplazar (principal) o agregar.
+    elTicketCargar.textContent = "Reemplazar carrito";
+    elTicketAgregar.hidden = false;
+  }
+
+  function consultarTicket() {
+    var codigo = elTicketCodigo.value.trim().toUpperCase();
+    if (!codigo) {
+      estadoTicket("Escribe el código del ticket.", true);
+      elTicketCodigo.focus();
+      return;
+    }
+    elTicketCodigo.value = codigo;
+    elTicketCargar.disabled = true;
+    elTicketAgregar.disabled = true;
+    estadoTicket("Consultando ticket y stock del POS…", false);
+    fetch(urlTicket(codigo), {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    })
+      .then(respuestaJson)
+      .then(function (datos) { prepararTicket(datos); })
+      .catch(function (e) { estadoTicket(e.message, true); })
+      .finally(function () {
+        elTicketCargar.disabled = false;
+        elTicketAgregar.disabled = false;
+      });
+  }
+
+  elBtnTicket.addEventListener("click", function () {
+    cola = cola.then(abrirTicketAnalizador);
+  });
+  elTicketCancelar.addEventListener("click", cerrarTicketAnalizador);
+  elTicketCargar.addEventListener("click", function () {
+    if (ticketPendiente) aplicarTicket("reemplazar");
+    else consultarTicket();
+  });
+  elTicketAgregar.addEventListener("click", function () {
+    aplicarTicket("agregar");
+  });
+  elTicketCodigo.addEventListener("input", function () {
+    var inicio = elTicketCodigo.selectionStart;
+    var fin = elTicketCodigo.selectionEnd;
+    var mayusculas = elTicketCodigo.value.toUpperCase();
+    if (mayusculas !== elTicketCodigo.value) {
+      elTicketCodigo.value = mayusculas;
+      elTicketCodigo.setSelectionRange(inicio, fin);
+    }
+  });
+  elTicketCodigo.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      if (ticketPendiente) aplicarTicket("reemplazar");
+      else consultarTicket();
+    }
+  });
+  elModalTicketAnalizador.addEventListener("close", function () {
+    ticketPendiente = null;
+    ticketPendienteCodigo = null;
+    enfocarBuscador();
+  });
+
+  elTicketChipX.addEventListener("click", function () {
+    ticketActivo = null;
+    if (lineas.length) guardarCarrito();
+    else limpiarCarritoGuardado();
+    dibujar();
+    toast("Ticket desvinculado del carrito.");
     enfocarBuscador();
   });
 
@@ -1229,16 +1554,77 @@
   function abrirTicket(doc) {
     elTicket.textContent = "";
     elTicket.appendChild(renderTicket(doc));
+    elTicketNotificacion.textContent = "";
+    elTicketNotificacion.hidden = true;
+    elTicketNotificacion.classList.remove("pos-ticket-incidencias");
+    elBtnReintentar.hidden = true;
+    elBtnReintentar.disabled = false;
+    elBtnReintentar.dataset.url = "";
+    if (doc.ticket_analizador) {
+      elTicketNotificacion.hidden = false;
+      if (doc.ticket_notificacion === "pendiente") {
+        elTicketNotificacion.classList.add("pos-ticket-incidencias");
+        elTicketNotificacion.textContent =
+          "Venta registrada. El aviso al analizador quedó pendiente; puedes reintentarlo.";
+        elBtnReintentar.hidden = false;
+        elBtnReintentar.dataset.url = doc.ticket_reintento_url || "";
+      } else {
+        elTicketNotificacion.textContent =
+          "Ticket " + doc.ticket_analizador + " notificado al analizador.";
+      }
+    }
     elModalTicket.showModal();
   }
 
   function nuevaVenta() {
     if (elModalTicket.open) elModalTicket.close();
+    elTicketNotificacion.hidden = true;
+    elTicketNotificacion.textContent = "";
+    elBtnReintentar.hidden = true;
+    elBtnReintentar.dataset.url = "";
     enfocarBuscador();
+  }
+
+  function reintentarAvisoTicket() {
+    var url = elBtnReintentar.dataset.url;
+    if (!url) return;
+    elBtnReintentar.disabled = true;
+    elTicketNotificacion.hidden = false;
+    elTicketNotificacion.classList.add("pos-ticket-incidencias");
+    elTicketNotificacion.textContent = "Reintentando aviso al analizador…";
+    fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRFToken": tokenCsrf(), Accept: "application/json" },
+    })
+      .then(function (respuesta) {
+        return respuesta.json().then(function (datos) {
+          return { ok: respuesta.ok, datos: datos };
+        });
+      })
+      .then(function (resultado) {
+        if (resultado.datos.estado === "confirmada") {
+          elBtnReintentar.hidden = true;
+          elTicketNotificacion.classList.remove("pos-ticket-incidencias");
+          elTicketNotificacion.textContent =
+            "Ticket notificado al analizador correctamente.";
+          toast("Aviso al analizador confirmado.");
+        } else {
+          elTicketNotificacion.textContent = resultado.datos.error ||
+            "El aviso sigue pendiente. Intenta nuevamente.";
+          toast("El aviso al analizador sigue pendiente.", true);
+        }
+      })
+      .catch(function (e) {
+        elTicketNotificacion.textContent = e.message;
+        toast("No se pudo reintentar el aviso.", true);
+      })
+      .finally(function () { elBtnReintentar.disabled = false; });
   }
 
   elBtnImprimir.addEventListener("click", function () { window.print(); });
   elBtnNuevaVenta.addEventListener("click", nuevaVenta);
+  elBtnReintentar.addEventListener("click", reintentarAvisoTicket);
 
   // ---------- historial del día ----------
 
@@ -1316,6 +1702,7 @@
           sin_descuento_ids: sinDescuentoIds.slice(),
           descuento_monto: Number(descuentoMonto) > 0 ? descuentoMonto : null,
           nota: notaVenta,
+          ticket_codigo: ticketActivo,
           documento: documentoActual(),
           pagos: (Number(totales.total) === 0 ? [] : pagos).map(function (p) {
             var pago = { medio: p.medio, monto: Number(p.monto) };
@@ -1336,14 +1723,23 @@
           sinDescuentoIds = [];
           descuentosConfirmados = opcionesDescuento();
           notaVenta = "";
+          ticketActivo = null;
+          ticketPendiente = null;
+          ticketPendienteCodigo = null;
+          ticketIncidencias = [];
           lineas = [];
           seleccionado = null;
+          limpiarCarritoGuardado();
           return calcularEnServidor([], "0", null).then(function (vacio) {
             totales = vacio;
             dibujar();
             abrirTicket(doc);
             document.dispatchEvent(new CustomEvent("pos:venta-finalizada", { detail: doc }));
-            toast("Venta #" + doc.folio + " emitida · " + dinero(doc.total));
+            if (doc.ticket_notificacion === "pendiente") {
+              toast("Venta #" + doc.folio + " emitida · aviso al analizador pendiente", true);
+            } else {
+              toast("Venta #" + doc.folio + " emitida · " + dinero(doc.total));
+            }
             // El modal del ticket ya devuelve el foco con "Nueva venta".
           });
         })
@@ -1394,6 +1790,9 @@
       ev.preventDefault();
       enfocarBuscador();
       elBuscador.select();
+    } else if (ev.key === "F3") {
+      ev.preventDefault();
+      cola = cola.then(abrirTicketAnalizador);
     } else if (ev.key === "F4") {
       ev.preventDefault();
       cola = cola.then(abrirCobro);
@@ -1413,11 +1812,18 @@
         sin_descuento_ids: sinDescuentoIds.slice(),
         descuento_monto: descuentoMonto,
         nota: notaVenta,
+        ticket: ticketActivo,
         estado: lineas.length ? "activa" : "inactiva",
       };
     },
   };
 
+
+  // Restaurar carrito guardado
+  var estadoGuardado = cargarCarritoGuardado();
+  if (estadoGuardado) {
+    cola = cola.then(function () { return restaurarCarrito(estadoGuardado); });
+  }
   dibujar();
   recargarGrilla("");
   enfocarBuscador();

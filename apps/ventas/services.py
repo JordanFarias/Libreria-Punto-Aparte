@@ -1,11 +1,12 @@
 """Servicios transaccionales del módulo de ventas."""
+import logging
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from . import integraciones
+from . import integracion_analizador, integraciones
 from .carrito import armar_lineas, modelo_producto, normalizar_items
 from .descuentos import cotizar
 from .excepciones import (
@@ -14,6 +15,8 @@ from .excepciones import (
     PagoInvalido,
     ReglaPendiente,
     SinPermiso,
+    TicketInvalido,
+    TicketYaVendido,
     VentaYaAnulada,
 )
 from .models import DetalleVenta, Pago, Venta
@@ -23,6 +26,8 @@ from .validacion import normalizar_documento
 ADMIN = "admin"
 MEDIOS = {m.value for m in Pago.Medio}
 MAX_MONTO = Decimal("999999999")
+
+logger = logging.getLogger(__name__)
 
 
 def es_admin(usuario):
@@ -143,7 +148,7 @@ def _reponer_stock(cantidades):
 
 def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
                 descuento_monto=None, nota="", descuento_general_id=None,
-                sin_descuento_ids=None):
+                sin_descuento_ids=None, ticket_codigo=None):
     """Registra una venta completa de forma atómica.
 
     1. Valida la forma del carrito, el descuento (% o monto fijo, excluyentes
@@ -153,12 +158,20 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
        (evita deadlocks) y vuelve a validar existencia, estado y stock.
     3. Calcula totales (el descuento nunca supera el subtotal) y valida pagos.
     4. Crea Venta, DetalleVenta y Pago, y descuenta el stock.
-    Cualquier error revierte todo. La notificación a la pantalla se ejecuta
-    solo después del commit.
+    Cualquier error revierte todo. Las notificaciones (pantalla y ticket del
+    analizador) se ejecutan solo después del commit; un fallo del analizador
+    deja la notificación pendiente sin revertir la venta.
     """
     cantidades = normalizar_items(items)
     if not cantidades:
         raise CarritoInvalido("El carrito está vacío")
+
+    ticket = ""
+    if ticket_codigo not in (None, ""):
+        try:
+            ticket = integracion_analizador.normalizar_codigo(ticket_codigo)
+        except integracion_analizador.CodigoTicketInvalido:
+            raise TicketInvalido("El código del ticket no es válido") from None
 
     pct = normalizar_porcentaje(descuento_pct)
     monto = (
@@ -173,6 +186,14 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
     nota = (str(nota) if nota is not None else "").strip()[:280]
 
     with transaction.atomic():
+        if ticket:
+            # La restricción única de la base es la última defensa ante dos cajas
+            # que intenten vender el mismo ticket al mismo tiempo.
+            if Venta.objects.filter(ticket_analizador=ticket).exists():
+                raise TicketYaVendido(
+                    "El ticket del analizador ya está asociado a otra venta"
+                )
+
         Producto = modelo_producto()
         bloqueados = {
             p.pk: p
@@ -206,6 +227,12 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
             razon_social=documento["razon_social"],
             giro=documento["giro"],
             direccion_receptor=documento["direccion_receptor"],
+            ticket_analizador=ticket,
+            ticket_notificacion=(
+                Venta.NotificacionTicket.PENDIENTE
+                if ticket
+                else Venta.NotificacionTicket.NO_APLICA
+            ),
         )
         DetalleVenta.objects.bulk_create(
             [
@@ -253,7 +280,58 @@ def crear_venta(usuario, items, pagos, descuento_pct=0, documento=None,
                 total, vuelto=vuelto, pagos=pagos
             )
         )
+        if ticket:
+            transaction.on_commit(
+                lambda: notificar_ticket_venta(venta.pk, ticket)
+            )
     return venta
+
+
+def notificar_ticket_venta(venta_id, codigo):
+    """Avisa al analizador que la venta ya fue cobrada.
+
+    Nunca lanza: si la red o el servicio fallan, la venta local queda intacta y
+    la notificación se marca como ``pendiente`` para reintentar después.
+    """
+    try:
+        resultado = integracion_analizador.marcar_ticket_vendido(codigo, venta_id)
+    except Exception:  # noqa: BLE001 - el analizador no puede romper la venta
+        logger.exception(
+            "No se pudo notificar el ticket %s para la venta %s", codigo, venta_id
+        )
+        Venta.objects.filter(pk=venta_id).update(
+            ticket_notificacion=Venta.NotificacionTicket.PENDIENTE,
+            ticket_notificado_en=None,
+        )
+        return "pendiente"
+
+    if resultado.confirmada:
+        Venta.objects.filter(pk=venta_id).update(
+            ticket_notificacion=Venta.NotificacionTicket.CONFIRMADA,
+            ticket_notificado_en=timezone.now(),
+        )
+        return "confirmada"
+
+    logger.warning(
+        "El analizador no confirmó el ticket %s para la venta %s: %s",
+        codigo,
+        venta_id,
+        resultado.detalle,
+    )
+    Venta.objects.filter(pk=venta_id).update(
+        ticket_notificacion=Venta.NotificacionTicket.PENDIENTE,
+        ticket_notificado_en=None,
+    )
+    return "pendiente"
+
+
+def reintentar_ticket_venta(venta):
+    """Reintenta la notificación de una venta ya registrada."""
+    if not venta.ticket_analizador:
+        raise TicketInvalido("La venta no tiene un ticket del analizador")
+    if venta.ticket_notificacion == Venta.NotificacionTicket.CONFIRMADA:
+        return "confirmada"
+    return notificar_ticket_venta(venta.pk, venta.ticket_analizador)
 
 
 def anular_venta(venta, usuario, motivo, autorizador=None):

@@ -3,9 +3,11 @@ import json
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
+from django.db import IntegrityError
 from django.db.models import Prefetch
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_POST
@@ -13,7 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.inventario.models import Categoria
 from apps.usuarios.permisos import ADMIN, VENDEDOR, rol_requerido
 
-from . import integraciones
+from . import integracion_analizador, integraciones
 from .carrito import buscar_productos, listar_catalogo, validar_items
 from .descuentos import cotizar
 from .excepciones import (
@@ -25,11 +27,18 @@ from .excepciones import (
     ReglaPendiente,
     SinPermiso,
     StockInsuficiente,
+    TicketInvalido,
+    TicketYaVendido,
     VentaYaAnulada,
 )
 from .models import Descuento, DetalleVenta, Venta
 from .pricing import normalizar_monto_descuento, normalizar_porcentaje
-from .services import anular_venta, crear_venta, es_admin
+from .services import (
+    anular_venta,
+    crear_venta,
+    es_admin,
+    reintentar_ticket_venta,
+)
 
 MENSAJE_DESCUENTO = "Solo un administrador puede aplicar descuentos"
 LIMITE_CATALOGO = 60
@@ -188,6 +197,52 @@ def api_calcular_carrito(request):
     )
 
 
+@rol_requerido(ADMIN, VENDEDOR)
+@require_GET
+def api_consultar_ticket(request, codigo):
+    """GET /ventas/api/tickets/<codigo>/ — consulta un ticket del analizador.
+
+    El token del analizador queda siempre en el servidor. La respuesta incluye
+    los productos disponibles y una lista de incidencias (inexistentes,
+    inactivos o sin stock) para que el cajero decida antes de cobrar.
+    """
+    try:
+        ticket = integracion_analizador.obtener_ticket(codigo)
+    except integracion_analizador.CodigoTicketInvalido as exc:
+        return _error(str(exc), 400)
+    except integracion_analizador.TicketNoEncontrado as exc:
+        return _error(str(exc), 404)
+    except integracion_analizador.TicketYaPagado as exc:
+        return _error(str(exc), 409)
+    except integracion_analizador.TicketInvalido as exc:
+        return _error(str(exc), 400)
+    except integracion_analizador.AnalizadorNoAutorizado:
+        return _error(
+            "No se pudo autenticar con el Analizador de Listas. "
+            "Revisa la configuración del servidor.",
+            503,
+        )
+    except integracion_analizador.AnalizadorNoConfigurado as exc:
+        return _error(str(exc), 503)
+    except integracion_analizador.AnalizadorNoDisponible as exc:
+        return _error(str(exc), 503)
+
+    return JsonResponse(ticket.a_dict())
+
+
+def _ticket_venta_json(venta):
+    """Estado de la notificación del ticket para el comprobante del POS."""
+    return {
+        "ticket_analizador": venta.ticket_analizador,
+        "ticket_notificacion": venta.ticket_notificacion,
+        "ticket_reintento_url": (
+            reverse("ventas:api_reintentar_ticket", args=[venta.pk])
+            if venta.ticket_analizador
+            else None
+        ),
+    }
+
+
 def _documento_json(venta):
     """Payload completo del documento emitido (boleta/factura 80mm).
 
@@ -244,6 +299,7 @@ def _documento_json(venta):
         "vuelto": _dinero(venta.vuelto),
         "nota": venta.nota,
         "estado": venta.estado,
+        **_ticket_venta_json(venta),
     }
 
 
@@ -275,6 +331,7 @@ def api_cobrar(request):
             nota=datos.get("nota", ""),
             descuento_general_id=datos.get("descuento_general_id"),
             sin_descuento_ids=datos.get("sin_descuento_ids"),
+            ticket_codigo=datos.get("ticket_codigo"),
         )
     except StockInsuficiente as exc:
         return _error(str(exc), 409, producto_id=exc.producto_id)
@@ -282,14 +339,52 @@ def api_cobrar(request):
         return _error(str(exc), 403)
     except ReglaPendiente as exc:
         return _error(str(exc), 409)
-    except DocumentoInvalido as exc:
+    except (DocumentoInvalido, TicketInvalido) as exc:
         return _error(str(exc), 400)
+    except TicketYaVendido as exc:
+        return _error(str(exc), 409)
+    except IntegrityError as exc:
+        if "venta_ticket_analizador_unico" in str(exc):
+            return _error(
+                "El ticket del analizador ya está asociado a otra venta", 409
+            )
+        raise
     except (CarritoInvalido, DescuentoInvalido, PagoInvalido) as exc:
         return _error(str(exc), 400)
 
+    # La notificación al analizador corre en on_commit; se relee para reflejar
+    # si quedó confirmada o pendiente antes de responder al POS.
+    venta.refresh_from_db(
+        fields=["ticket_notificacion", "ticket_notificado_en"]
+    )
     documento = _documento_json(venta)
     documento["boleta_url"] = integraciones.url_boleta(venta)
     return JsonResponse(documento, status=201)
+
+
+@rol_requerido(ADMIN, VENDEDOR)
+@require_POST
+def api_reintentar_ticket(request, pk):
+    """POST /ventas/api/ventas/<pk>/reintentar-ticket/ — reintenta el aviso."""
+    venta = get_object_or_404(_ventas_visibles(request.user), pk=pk)
+    if not venta.ticket_analizador:
+        return _error("La venta no tiene un ticket del analizador", 409)
+
+    try:
+        estado = reintentar_ticket_venta(venta)
+    except TicketInvalido as exc:
+        return _error(str(exc), 409)
+
+    venta.refresh_from_db(
+        fields=["ticket_notificacion", "ticket_notificado_en"]
+    )
+    return JsonResponse(
+        {
+            "estado": estado,
+            **_ticket_venta_json(venta),
+        },
+        status=200 if estado == "confirmada" else 503,
+    )
 
 
 # ------------------------------------------------------------ Historial

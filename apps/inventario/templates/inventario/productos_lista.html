@@ -15,9 +15,6 @@
     <p class="texto-suave">Consulta y administra el catalogo del inventario.</p>
   </div>
   <div style="display: flex; gap: 0.5rem; align-items: center;">
-    <a href="{% url 'inventario:reportar_merma' %}" class="btn btn-secundario btn-chico" style="color: #B71C1C; border-color: #F5B5B5;">
-      ⚠️ Reportar Merma
-    </a>
     {% if request.user.es_admin %}
       <a href="{% url 'inventario:producto_crear' %}" class="btn btn-primario btn-chico">
         {% include "componentes/icono.html" with nombre="mas" %} Nuevo producto

@@ -131,58 +131,60 @@ def test_guardar_individual_rechaza_negativos(client, admin, producto):
 
 
 @pytest.mark.django_db
-def test_margen_sobre_venta_redondeo(client, admin, producto):
-    """Margen 30% sobre venta: 1000 / 0.7 = 1428.57 → 1429."""
+def test_margen_subir_porcentaje_sobre_venta_actual(client, admin, producto):
+    """Subir 30% sobre el precio de venta actual: 1500 * 1.30 = 1950."""
     client.post(
         reverse("inventario:precios_margen"),
         {
             "accion": "aplicar",
             "alcance": "todos",
             "porcentaje": "30",
-            "formula": "margen",
+            "sentido": "subir",
             "omitir": "1",
         },
         follow=True,
     )
     producto.refresh_from_db()
-    assert producto.precio_venta == Decimal("1429")
+    assert producto.precio_venta == Decimal("1950")
 
 
 @pytest.mark.django_db
-def test_recargo_sobre_costo(client, admin, producto):
-    """Recargo 50% sobre costo: 1000 * 1.5 = 1500."""
+def test_margen_bajar_porcentaje_sobre_venta_actual(client, admin, producto):
+    """Bajar 10% sobre el precio de venta actual: 1500 * 0.90 = 1350."""
     client.post(
         reverse("inventario:precios_margen"),
         {
             "accion": "aplicar",
             "alcance": "todos",
-            "porcentaje": "50",
-            "formula": "recargo",
+            "porcentaje": "10",
+            "sentido": "bajar",
             "omitir": "1",
         },
         follow=True,
     )
     producto.refresh_from_db()
-    assert producto.precio_venta == Decimal("1500")
+    assert producto.precio_venta == Decimal("1350")
 
 
 @pytest.mark.django_db
-def test_margen_omite_producto_sin_costo(client, admin, producto, producto_sin_costo):
+def test_margen_ajusta_tambien_producto_sin_costo(
+    client, admin, producto, producto_sin_costo
+):
     client.post(
         reverse("inventario:precios_margen"),
         {
             "accion": "aplicar",
             "alcance": "todos",
             "porcentaje": "25",
-            "formula": "recargo",
+            "sentido": "subir",
             "omitir": "1",
         },
         follow=True,
     )
     producto.refresh_from_db()
     producto_sin_costo.refresh_from_db()
-    assert producto.precio_venta == Decimal("1250")  # 1000 * 1.25
-    assert producto_sin_costo.precio_venta == Decimal("500")  # omitido (sin costo)
+    assert producto.precio_venta == Decimal("1875")  # 1500 * 1.25
+    assert producto_sin_costo.precio_venta == Decimal("625")  # 500 * 1.25
 
 
 @pytest.mark.django_db
@@ -199,14 +201,14 @@ def test_margen_alcance_categoria(client, admin, producto, producto_sin_costo):
             "alcance": "categoria",
             "categoria": producto.categoria.pk,
             "porcentaje": "10",
-            "formula": "recargo",
+            "sentido": "subir",
             "omitir": "1",
         },
         follow=True,
     )
     producto.refresh_from_db()
     ajeno.refresh_from_db()
-    assert producto.precio_venta == Decimal("1100")
+    assert producto.precio_venta == Decimal("1650")
     assert ajeno.precio_venta == Decimal("1200")  # fuera del alcance
     registro = HistorialCambioPrecio.objects.get(
         tipo=HistorialCambioPrecio.Tipo.MARGEN
@@ -220,8 +222,8 @@ def test_margen_porcentaje_invalido(client, admin, producto):
         {
             "accion": "aplicar",
             "alcance": "todos",
-            "porcentaje": "100",
-            "formula": "margen",
+            "porcentaje": "0",
+            "sentido": "subir",
         },
         follow=True,
     )
@@ -230,19 +232,20 @@ def test_margen_porcentaje_invalido(client, admin, producto):
 
 
 @pytest.mark.django_db
-def test_margen_vista_previa_no_modifica(client, admin, producto):
+def test_margen_vista_previa_redirige_y_no_modifica(client, admin, producto):
     r = client.post(
         reverse("inventario:precios_margen"),
         {
             "accion": "comprobar",
             "alcance": "todos",
             "porcentaje": "30",
-            "formula": "margen",
+            "sentido": "subir",
         },
+        follow=True,
     )
     html = r.content.decode()
     assert "Vista previa" in html
-    assert "1429" in html  # precio calculado
+    assert "1950" in html  # precio calculado
     producto.refresh_from_db()
     assert producto.precio_venta == Decimal("1500")  # intacto
 

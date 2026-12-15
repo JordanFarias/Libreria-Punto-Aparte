@@ -18,10 +18,10 @@
 
 <!-- Pestañas ordenadas: Cambio personalizado y Editar precios como principales -->
 <div class="pestanas">
-  <a href="?tab=personalizado" class="pestana {% if tab == 'personalizado' %}activa{% endif %}">Cambio personalizado</a>
-  <a href="?tab=individual" class="pestana {% if tab == 'individual' %}activa{% endif %}">Editar precios</a>
-  <a href="?tab=margen" class="pestana {% if tab == 'margen' %}activa{% endif %}">% Fijar margen</a>
-  <a href="?tab=historial" class="pestana {% if tab == 'historial' %}activa{% endif %}">Historial rápido</a>
+  <a href="{% url 'inventario:precios' %}?tab=personalizado" class="pestana {% if tab == 'personalizado' %}activa{% endif %}">Cambio personalizado</a>
+  <a href="{% url 'inventario:precios' %}?tab=individual" class="pestana {% if tab == 'individual' %}activa{% endif %}">Editar precios</a>
+  <a href="{% url 'inventario:precios' %}?tab=margen" class="pestana {% if tab == 'margen' %}activa{% endif %}">% Fijar margen</a>
+  <a href="{% url 'inventario:precios' %}?tab=historial" class="pestana {% if tab == 'historial' %}activa{% endif %}">Historial rápido</a>
 </div>
 
 <!-- ================= Pestaña: Cambio personalizado ================= -->
@@ -141,7 +141,7 @@
 {% elif tab == 'margen' %}
 <div class="tarjeta ajustes-panel">
   <div class="mensaje mensaje-warning" style="margin-bottom: 1rem;">
-    <strong>Aviso:</strong> Los productos sin precio de costo (o con costo $0) se omiten automáticamente para evitar precios en $0.
+    <strong>Aviso:</strong> El ajuste se calcula sobre el <strong>precio de venta actual</strong> de cada producto y se redondea a peso entero. Con la protección activa se omiten los productos cuyo nuevo precio quede bajo el costo.
   </div>
   <form method="post" action="{% url 'inventario:precios_margen' %}" autocomplete="off">
     {% csrf_token %}
@@ -159,29 +159,27 @@
         {% endfor %}
       </select>
     </div>
-    <div class="ajustes-campo">
-      <label class="campo-etiqueta" for="margen-pct">Porcentaje objetivo (%)</label>
-      <input id="margen-pct" type="number" name="porcentaje" min="0.01" max="99.99" step="0.01" required placeholder="Ej: 30">
+    <div class="ajustes-fila">
+      <div class="ajustes-campo">
+        <label class="campo-etiqueta" for="margen-sentido">Acción</label>
+        <select id="margen-sentido" name="sentido">
+          <option value="subir">Subir precios (+%)</option>
+          <option value="bajar">Bajar precios (-%)</option>
+        </select>
+      </div>
+      <div class="ajustes-campo">
+        <label class="campo-etiqueta" for="margen-pct">Porcentaje (%)</label>
+        <input id="margen-pct" type="number" name="porcentaje" min="0.01" max="100" step="0.01" required placeholder="Ej: 10">
+      </div>
     </div>
-    <fieldset class="ajustes-campo">
-      <legend class="campo-etiqueta">Fórmula</legend>
-      <label class="campo-casilla">
-        <input type="radio" name="formula" value="margen" checked>
-        <span><strong>Margen % sobre el precio de venta</strong> — precio = costo / (1 − %)</span>
-      </label>
-      <label class="campo-casilla">
-        <input type="radio" name="formula" value="recargo">
-        <span><strong>Recargo % sobre el costo</strong> — precio = costo × (1 + %)</span>
-      </label>
-    </fieldset>
     <label class="campo-casilla ajustes-seguridad">
       <input type="checkbox" name="omitir" value="1" checked>
-      <span>Omitir productos sin costo registrado o cuyo nuevo precio quede bajo el costo</span>
+      <span>Omitir productos cuyo nuevo precio quede bajo el costo</span>
     </label>
     <div class="ajustes-acciones">
-      <button type="submit" class="btn btn-secundario">Comprobar / Vista previa</button>
+      <button type="submit" class="btn btn-secundario">Vista previa</button>
       <button type="submit" class="btn btn-primario"
-              onclick="this.form.accion.value='aplicar'">Aplicar margen</button>
+              onclick="this.form.accion.value='aplicar'">Aplicar ajuste</button>
     </div>
   </form>
 </div>
@@ -199,7 +197,7 @@
     <thead>
       <tr>
         <th>Fecha / hora</th><th>Usuario</th><th>Tipo</th>
-        <th>Regla aplicada</th><th>Alcance</th><th class="col-num">Productos</th>
+        <th>Alcance</th><th class="col-num">Productos</th>
       </tr>
     </thead>
     <tbody>
@@ -209,27 +207,12 @@
           <td>{{ h.usuario.get_full_name|default:h.usuario.username }}</td>
           <td><span class="badge {% if h.tipo == 'margen' %}badge-ok{% else %}badge-info{% endif %}">{{ h.get_tipo_display }}</span></td>
           <td>
-            {{ h.regla }}
-            {% if h.detalle %}
-              <details class="ajustes-detalle">
-                <summary>Ver ejemplos</summary>
-                <ul>
-                  {% for d in h.detalle %}
-                    <li><small>{{ d.sku }}</small> {{ d.nombre }}:
-                      {{ d.anterior }} → <strong>{{ d.nuevo }}</strong>
-                    </li>
-                  {% endfor %}
-                </ul>
-              </details>
-            {% endif %}
-          </td>
-          <td>
             {% if h.categoria %}Categoría: {{ h.categoria }}{% else %}Todos los productos{% endif %}
           </td>
           <td class="col-num">{{ h.productos_afectados }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="6">Aún no hay ajustes de precios registrados.</td></tr>
+        <tr><td colspan="5">Aún no hay ajustes de precios registrados.</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -242,7 +225,7 @@
   <h3>Vista previa — {{ vista_previa.regla }}</h3>
   <p>
     <strong>{{ vista_previa.total }}</strong> producto(s) cambiarían de precio
-    · <strong>{{ vista_previa.omitidos }}</strong> omitidos por protección (sin costo o bajo costo).
+    · <strong>{{ vista_previa.omitidos }}</strong> omitidos por protección (nuevo precio bajo el costo).
   </p>
   {% if vista_previa.filas %}
     <table class="tabla-hover">
