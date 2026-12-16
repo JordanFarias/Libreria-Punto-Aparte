@@ -7,16 +7,8 @@
 {% block contenido %}
 <div class="encabezado">
   <h2>Registro de Eventos y Seguridad</h2>
-  <p class="texto-suave">Historial de accesos, operaciones y cambios relevantes registrados en MongoDB.</p>
+  <p class="texto-suave">Historial de accesos, operaciones y cambios relevantes registrados en el sistema.</p>
 </div>
-
-{% if not mongo_disponible %}
-<div class="mensaje mensaje-warning" role="alert" style="margin-bottom: 1.5rem;">
-  <div>
-    <strong>Aviso del servicio:</strong> La base de datos de auditoría (MongoDB) no está accesible en este momento. El sistema POS y la base de datos relacional continúan operando con total normalidad.
-  </div>
-</div>
-{% endif %}
 
 <!-- Barra de Filtros -->
 <div class="tarjeta" style="margin-bottom: 1.5rem;">
@@ -96,10 +88,10 @@
           {% endif %}
         </td>
         <td>
-          {% if ev.usuario %}
-            <strong>{{ ev.usuario.username|default:"—" }}</strong>
-            {% if ev.usuario.rol %}
-              <small class="texto-suave">({{ ev.usuario.rol }})</small>
+          {% if ev.usuario_nombre %}
+            <strong>{{ ev.usuario_nombre|default:"—" }}</strong>
+            {% if ev.usuario_rol %}
+              <small class="texto-suave">({{ ev.usuario_rol }})</small>
             {% endif %}
           {% else %}
             <span class="texto-suave">Sistema / Anónimo</span>
@@ -123,7 +115,7 @@
       {% empty %}
       <tr>
         <td colspan="5">
-          {% include "componentes/estado_vacio.html" with titulo="No se encontraron eventos de auditoría" mensaje="No hay registros que coincidan con los filtros aplicados o MongoDB se encuentra vacío." icono="auditoria" %}
+          {% include "componentes/estado_vacio.html" with titulo="No se encontraron eventos de auditoría" mensaje="No hay registros que coincidan con los filtros aplicados." icono="auditoria" %}
         </td>
       </tr>
       {% endfor %}

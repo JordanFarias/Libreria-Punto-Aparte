@@ -7,7 +7,7 @@
 {% block body_class %}{% if user.es_admin %}layout-admin {% endif %}pos-page{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'css/pos.css' %}?v=20261117-tickets">
+  <link rel="stylesheet" href="{% static 'css/pos.css' %}?v=20261216-ajustes">
 {% endblock %}
 
 {% block contenido %}
@@ -67,8 +67,6 @@
       <h2>Ticket actual</h2>
       <span id="pos-ticket-chip" class="pos-chip pos-ticket-chip" hidden>
         <span id="pos-ticket-chip-texto"></span>
-        <button type="button" id="pos-ticket-chip-x"
-                aria-label="Desvincular el ticket del analizador">✕</button>
       </span>
       <span id="pos-carrito-n" class="pos-chip">0 ítems</span>
     </header>
@@ -114,18 +112,13 @@
           <button type="button" id="pos-chip-descuento-x" aria-label="Quitar descuento">✕</button>
         </span>
       </div>
-      <label class="pos-nota">Nota de venta
-        <input id="pos-nota" type="text" maxlength="280" autocomplete="off"
-               placeholder="Ej: entregar en mesa de regalos">
-      </label>
-
       <div class="pos-pie-botones">
         <button id="pos-cobrar" type="button" class="pos-btn-cobrar" disabled>[F4] PAGAR</button>
         <button id="pos-cancelar-venta" type="button" class="pos-btn-peligro" disabled>Cancelar venta</button>
       </div>
       <p class="pos-aviso">
         Atajos: <strong>F2 / Ctrl+K</strong> buscador · <strong>Enter</strong> agrega ISBN exacto ·
-        <strong>F4</strong> pagar · <strong>Esc</strong> cerrar ·
+        <strong>+ / −</strong> cantidad del último ítem · <strong>F4</strong> pagar · <strong>Esc</strong> cerrar ·
         <a href="{% url 'ventas:historial' %}">Historial completo</a>
       </p>
     </footer>
@@ -145,21 +138,39 @@
       <label class="pos-medio-tab" id="pos-tab-efectivo">
         <input type="radio" name="pos-medio-principal" value="efectivo" checked>
         <span class="pos-medio-tab-cuerpo">
-          <span class="pos-medio-tab-icono">{% include "componentes/icono.html" with nombre="efectivo" %}</span>
+          <span class="pos-medio-tab-icono">
+            <svg class="icono" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="6" width="20" height="12" rx="2"/>
+              <circle cx="12" cy="12" r="2"/>
+              <path d="M6 12h.01M18 12h.01"/>
+            </svg>
+          </span>
           <span class="pos-medio-tab-texto">Efectivo</span>
         </span>
       </label>
       <label class="pos-medio-tab" id="pos-tab-tarjeta">
         <input type="radio" name="pos-medio-principal" value="tarjeta">
         <span class="pos-medio-tab-cuerpo">
-          <span class="pos-medio-tab-icono">{% include "componentes/icono.html" with nombre="tarjeta" %}</span>
+          <span class="pos-medio-tab-icono">
+            <svg class="icono" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="2"/>
+              <path d="M2 10h20"/>
+            </svg>
+          </span>
           <span class="pos-medio-tab-texto">Tarjeta Débito/Crédito</span>
         </span>
       </label>
       <label class="pos-medio-tab" id="pos-tab-transferencia">
         <input type="radio" name="pos-medio-principal" value="transferencia">
         <span class="pos-medio-tab-cuerpo">
-          <span class="pos-medio-tab-icono">{% include "componentes/icono.html" with nombre="transferencia" %}</span>
+          <span class="pos-medio-tab-icono">
+            <svg class="icono" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 3 4 7l4 4"/>
+              <path d="M4 7h16"/>
+              <path d="m16 21 4-4-4-4"/>
+              <path d="M20 17H4"/>
+            </svg>
+          </span>
           <span class="pos-medio-tab-texto">Transferencia</span>
         </span>
       </label>
@@ -207,7 +218,7 @@
 
     <div class="pos-modal-acciones">
       <button type="button" id="pos-modal-cancelar" class="pos-btn-sec">Cancelar (Esc)</button>
-      <button type="button" id="pos-modal-confirmar" class="pos-btn-cobrar" disabled>Confirmar cobro</button>
+      <button type="button" id="pos-modal-confirmar" class="pos-btn-cobrar" disabled>Confirmar cobro (Enter)</button>
     </div>
   </dialog>
 
@@ -305,6 +316,6 @@
 {% endblock %}
 
 {% block extra_js %}
-  <script src="{% static 'js/pos.js' %}?v=20261212-ticket-analizador"></script>
+  <script src="{% static 'js/pos.js' %}?v=20261216-ajustes"></script>
   <script src="{% static 'js/pantalla_cajero.js' %}?v=20261117-tickets"></script>
 {% endblock %}

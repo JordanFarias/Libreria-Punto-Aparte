@@ -4,7 +4,6 @@ Cada función de este archivo es un adaptador de UNA sola línea de integración
 cuando el equipo defina la pieza real, solo hay que cambiar aquí.
 """
 import logging
-from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -39,25 +38,14 @@ def url_boleta(venta):
 
 
 def registrar_auditoria(evento, usuario, datos):
-    """Registra un evento en la auditoría (MongoDB, apps/auditoria/mongo.py).
+    """Registra un evento de auditoría en PostgreSQL.
 
-    PENDIENTE: apps/auditoria solo expone ``get_db()``; no hay formato ni
-    colección definidos. Se usa la colección ``auditoria`` con el documento
-    ``{evento, usuario_id, usuario, fecha, datos}`` como formato PROVISIONAL.
-    Un fallo de Mongo no debe deshacer una venta ya confirmada: se registra
-    el error y se sigue.
+    Un fallo al guardar nunca debe deshacer una venta ya confirmada: el
+    servicio de auditoría no lanza excepciones y aquí se refuerza el resguardo.
     """
     try:
-        from apps.auditoria.mongo import get_db
+        from apps.auditoria.servicio import registrar_evento
 
-        get_db()["auditoria"].insert_one(
-            {
-                "evento": evento,
-                "usuario_id": usuario.pk,
-                "usuario": usuario.get_username(),
-                "fecha": datetime.now(timezone.utc),
-                "datos": datos,
-            }
-        )
-    except Exception:  # noqa: BLE001 - la auditoría externa no puede romper la venta
+        registrar_evento(tipo=evento, usuario=usuario, detalle=datos)
+    except Exception:  # noqa: BLE001 - la auditoría no puede romper la venta
         logger.exception("No se pudo registrar la auditoría del evento %s", evento)

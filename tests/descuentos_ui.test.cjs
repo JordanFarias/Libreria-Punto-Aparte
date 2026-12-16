@@ -55,7 +55,7 @@ test('la pantalla muestra porcentaje y monto por fila, más los totales del serv
     },
     window: { location: { protocol: 'http:', host: 'localhost' }, addEventListener() {} },
     WebSocket: class { constructor() { socket = elemento(); return socket; } },
-    fetch: async () => ({ ok: true, json: async () => ({ promociones: [] }) }),
+    fetch: async () => ({ ok: true, json: async () => ({}) }),
     Intl, setTimeout() {}, clearTimeout() {},
   });
   vm.runInContext(readFileSync(resolve(__dirname, '../static/js/pantalla.js'), 'utf8'), contexto);

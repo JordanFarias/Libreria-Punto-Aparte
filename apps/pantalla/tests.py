@@ -1,6 +1,5 @@
 import asyncio
 import time
-from types import SimpleNamespace
 
 import pytest
 from asgiref.sync import sync_to_async
@@ -335,94 +334,6 @@ def test_vista_cliente_es_standalone(client):
     assert "js/pantalla.js" in contenido
     assert "css/pantalla.css" in contenido
     assert "<nav" not in contenido
-
-
-class _Cursor(list):
-    def sort(self, campo, orden=1):
-        return _Cursor(
-            sorted(
-                self,
-                key=lambda documento: documento.get(campo, 0),
-                reverse=orden == -1,
-            )
-        )
-
-
-class _Coleccion:
-    def __init__(self, documentos):
-        self.documentos = documentos
-
-    def find(self, filtro, proyeccion=None):
-        documentos = self.documentos
-        if filtro.get("activo") is True:
-            documentos = [
-                documento
-                for documento in documentos
-                if documento.get("activo", True) is True
-            ]
-        return _Cursor(documentos)
-
-
-def _db_falsa(documentos):
-    return SimpleNamespace(promociones_pantalla=_Coleccion(documentos))
-
-
-def test_promociones_api_devuelve_solo_activas_y_ordenadas(client, monkeypatch):
-    documentos = [
-        {
-            "titulo": "Afiche de octubre",
-            "tipo_archivo": "imagen",
-            "ruta_archivo": "media/pantalla/afiche.png",
-            "duracion_segundos": "8",
-            "activo": True,
-            "orden": 2,
-        },
-        {
-            "titulo": "Video institucional",
-            "tipo_archivo": "video",
-            "ruta_archivo": "https://cdn.ejemplo.cl/video.mp4",
-            "duracion_segundos": 5,
-            "activo": True,
-            "orden": 1,
-        },
-        {
-            "titulo": "Promoción vencida",
-            "tipo_archivo": "imagen",
-            "ruta_archivo": "/media/pantalla/vencida.png",
-            "activo": False,
-            "orden": 0,
-        },
-    ]
-    monkeypatch.setattr("apps.pantalla.views.get_db", lambda: _db_falsa(documentos))
-
-    respuesta = client.get(reverse("pantalla:api_promociones"))
-
-    assert respuesta.status_code == 200
-    promociones = respuesta.json()["promociones"]
-    assert [promo["orden"] for promo in promociones] == [1, 2]
-    assert [promo["titulo"] for promo in promociones] == [
-        "Video institucional",
-        "Afiche de octubre",
-    ]
-    assert promociones[1]["ruta_archivo"] == "/media/pantalla/afiche.png"
-    assert promociones[1]["duracion_segundos"] == 8
-    assert set(promociones[0]) == {
-        "titulo",
-        "tipo_archivo",
-        "ruta_archivo",
-        "duracion_segundos",
-        "activo",
-        "orden",
-    }
-
-
-def test_promociones_api_cae_vacio_si_mongo_no_esta(client, monkeypatch):
-    monkeypatch.setattr("apps.pantalla.views.get_db", lambda: None)
-
-    respuesta = client.get(reverse("pantalla:api_promociones"))
-
-    assert respuesta.status_code == 200
-    assert respuesta.json() == {"promociones": []}
 
 
 def test_integracion_de_venta_llama_a_la_pantalla(monkeypatch):

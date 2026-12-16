@@ -13,9 +13,10 @@ import json
 import logging
 import socket
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation, ROUND_FLOOR
+from decimal import ROUND_FLOOR, Decimal, InvalidOperation
 from urllib import error as urlerror
-from urllib import parse, request as urlrequest
+from urllib import parse
+from urllib import request as urlrequest
 
 from django.conf import settings
 from django.db.models import Q

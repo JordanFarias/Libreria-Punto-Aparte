@@ -23,13 +23,13 @@
 
     {% if user.es_admin %}
     <a href="{% url 'inventario:descuentos' %}" title="Precios y Promociones"
-       class="{% if ns == 'pantalla_admin' or url_name == 'descuentos' or url_name == 'descuento_crear' or url_name == 'descuento_editar' or vn == 'inventario:precios' or vn == 'inventario:precios_individual' or vn == 'inventario:precios_margen' or vn == 'inventario:precios_personalizado' %}activo{% endif %}">
+       class="{% if url_name == 'descuentos' or url_name == 'descuento_crear' or url_name == 'descuento_editar' or vn == 'inventario:precios' or vn == 'inventario:precios_individual' or vn == 'inventario:precios_margen' or vn == 'inventario:precios_personalizado' %}activo{% endif %}">
       {% include "componentes/icono.html" with nombre="etiqueta" %}
     </a>
-    {% else %}
-    <a href="{% url 'pantalla_admin:lista' %}" title="Promociones de Pantalla"
-       class="{% if ns == 'pantalla_admin' %}activo{% endif %}">
-      {% include "componentes/icono.html" with nombre="etiqueta" %}
+
+    <a href="{% url 'usuarios:gestion' %}" title="Usuarios"
+       class="{% if 'usuarios:gestion' in vn %}activo{% endif %}">
+      {% include "componentes/icono.html" with nombre="usuarios" %}
     </a>
     {% endif %}
 
@@ -48,7 +48,7 @@
       <span class="sidebar-rail-pie">
         {% if user.es_admin %}
         <a href="{% url 'usuarios:mi_cuenta_password' %}" title="Mi cuenta"
-           class="{% if ns == 'usuarios' %}activo{% endif %}">
+           class="{% if vn == 'usuarios:mi_cuenta_password' %}activo{% endif %}">
           {% include "componentes/icono.html" with nombre="usuarios" %}
         </a>
         {% endif %}
@@ -78,7 +78,7 @@
       <a href="{% url 'pantalla:cliente' %}" target="_blank" rel="noopener">Pantalla del Cliente</a>
 
     {# ---------- Precios y Promociones ---------- #}
-    {% elif ns == 'pantalla_admin' or url_name == 'descuentos' or url_name == 'descuento_crear' or url_name == 'descuento_editar' or vn == 'inventario:precios' or vn == 'inventario:precios_individual' or vn == 'inventario:precios_margen' or vn == 'inventario:precios_personalizado' %}
+    {% elif url_name == 'descuentos' or url_name == 'descuento_crear' or url_name == 'descuento_editar' or vn == 'inventario:precios' or vn == 'inventario:precios_individual' or vn == 'inventario:precios_margen' or vn == 'inventario:precios_personalizado' %}
       <p class="sidebar-subpanel-titulo">Precios y Promociones</p>
       {% if user.es_admin %}
         <a href="{% url 'inventario:descuentos' %}"
@@ -86,8 +86,6 @@
         <a href="{% url 'inventario:precios' %}"
            class="{% if 'inventario:precios' in vn %}activo{% endif %}">Ajustes de Precios</a>
       {% endif %}
-      <a href="{% url 'pantalla_admin:lista' %}"
-         class="{% if ns == 'pantalla_admin' %}activo{% endif %}">Promociones de Pantalla</a>
 
     {# ---------- Inventario ---------- #}
     {% elif ns == 'inventario' %}
@@ -102,6 +100,8 @@
            class="{% if vn == 'inventario:marcas' %}activo{% endif %}">Marcas</a>
         <a href="{% url 'inventario:proveedores' %}"
            class="{% if vn == 'inventario:proveedores' %}activo{% endif %}">Proveedores</a>
+        <a href="{% url 'inventario:precios' %}"
+           class="{% if 'inventario:precios' in vn %}activo{% endif %}">Ajustes de Precios</a>
       {% endif %}
 
     {# ---------- Reportes (admin) ---------- #}

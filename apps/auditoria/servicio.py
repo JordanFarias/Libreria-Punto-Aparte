@@ -1,98 +1,92 @@
-"""
-Servicio de registro de auditoría en MongoDB.
-Incluye corte de circuito (circuit breaker) y sanitización estricta de contraseñas.
+"""Servicio de registro de auditoría en PostgreSQL.
+
+La escritura nunca interrumpe el flujo que la origina: si falla, el error se
+registra en el log y se devuelve ``False``.
 """
 import logging
-import time
-from datetime import datetime, timezone
+from datetime import date, datetime
+from decimal import Decimal
+from uuid import UUID
 
-from apps.auditoria.mongo import get_db
+from .models import EventoAuditoria
 
 logger = logging.getLogger(__name__)
 
-# Control del corte de circuito
-_CIRCUITO_ABIERTO_HASTA = 0
-_SEGUNDOS_CORTE = 30
+_CLAVES_SENSIBLES = (
+    "password",
+    "clave",
+    "contrasena",
+    "contraseña",
+    "secret",
+    "token",
+    "autorizacion",
+)
+
+
+def _valor_json(valor):
+    """Convierte valores no serializables a tipos aceptados por JSONField."""
+    if isinstance(valor, (str, int, float, bool)) or valor is None:
+        return valor
+    if isinstance(valor, Decimal):
+        return str(valor)
+    if isinstance(valor, (datetime, date)):
+        return valor.isoformat()
+    if isinstance(valor, UUID):
+        return str(valor)
+    if isinstance(valor, dict):
+        return limpiar_detalle(valor)
+    if isinstance(valor, (list, tuple, set)):
+        return [_valor_json(item) for item in valor]
+    return str(valor)
+
+
+def limpiar_detalle(detalle):
+    """Quita claves sensibles y normaliza el detalle para JSONField."""
+    limpio = {}
+    for clave, valor in (detalle or {}).items():
+        clave_lower = str(clave).lower()
+        if any(secreta in clave_lower for secreta in _CLAVES_SENSIBLES):
+            continue
+        limpio[str(clave)] = _valor_json(valor)
+    return limpio
+
+
+def _datos_usuario(usuario):
+    """Devuelve (id, nombre, rol) del usuario que originó el evento."""
+    if usuario is None:
+        return None, "", ""
+    if isinstance(usuario, dict):
+        return (
+            usuario.get("id"),
+            str(usuario.get("username") or usuario.get("nombre") or ""),
+            str(usuario.get("rol") or ""),
+        )
+    if getattr(usuario, "is_authenticated", False):
+        return (
+            getattr(usuario, "pk", None),
+            getattr(usuario, "username", "") or str(usuario),
+            str(getattr(usuario, "rol", "") or ""),
+        )
+    return None, str(usuario), ""
 
 
 def registrar_evento(tipo: str, usuario=None, detalle: dict = None, ip: str = None) -> bool:
+    """Guarda un evento de auditoría y devuelve ``True`` si se registró.
+
+    Nunca levanta excepciones hacia el llamador: la auditoría es secundaria y
+    no debe romper ventas, anulaciones, cierres de caja ni ajustes de precios.
     """
-    Registra un evento de auditoría en la colección 'auditoria' de MongoDB.
-
-    Retorna True si el evento fue guardado, o False si MongoDB no está disponible
-    o si el circuito de reintento está abierto. Nunca levanta excepciones a la app.
-    """
-    global _CIRCUITO_ABIERTO_HASTA
-
-    ahora_ts = time.time()
-    if ahora_ts < _CIRCUITO_ABIERTO_HASTA:
-        # El circuito está abierto: MongoDB falló recientemente, omitir llamada
-        logger.debug(
-            "Circuito de auditoría abierto. Se omite registro del evento '%s'.", tipo
-        )
-        return False
-
-    detalle = detalle or {}
-    detalle_limpio = {}
-    # Sanitización: jamás registrar contraseñas ni datos sensibles
-    for k, v in detalle.items():
-        k_lower = str(k).lower()
-        if any(sec in k_lower for sec in ("password", "clave", "contrasena", "contraseña", "secret", "token")):
-            continue
-        detalle_limpio[k] = v
-
-    # Estructura del usuario
-    user_info = None
-    if usuario and hasattr(usuario, "is_authenticated"):
-        if usuario.is_authenticated:
-            user_info = {
-                "id": getattr(usuario, "id", None),
-                "username": getattr(usuario, "username", str(usuario)),
-                "rol": getattr(usuario, "rol", ""),
-            }
-    elif isinstance(usuario, dict):
-        user_info = usuario
-    elif usuario is not None:
-        user_info = {"id": None, "username": str(usuario)}
-
-    documento = {
-        "tipo": str(tipo),
-        "usuario": user_info,
-        "fecha": datetime.now(timezone.utc),
-        "detalle": detalle_limpio,
-        "ip": ip,
-    }
-
+    usuario_id, usuario_nombre, usuario_rol = _datos_usuario(usuario)
     try:
-        db = get_db()
-        if db is None:
-            _CIRCUITO_ABIERTO_HASTA = time.time() + _SEGUNDOS_CORTE
-            logger.warning(
-                "MongoDB inaccesible al registrar evento '%s'. Circuito abierto por %ds.",
-                tipo,
-                _SEGUNDOS_CORTE,
-            )
-            return False
-
-        db.auditoria.insert_one(documento)
-        return True
-    except Exception as exc:
-        _CIRCUITO_ABIERTO_HASTA = time.time() + _SEGUNDOS_CORTE
-        logger.warning(
-            "Fallo al registrar evento '%s' en MongoDB: %s. Circuito abierto por %ds.",
-            tipo,
-            exc,
-            _SEGUNDOS_CORTE,
+        EventoAuditoria.objects.create(
+            tipo=str(tipo)[:40],
+            usuario_id=usuario_id,
+            usuario_nombre=usuario_nombre[:150],
+            usuario_rol=usuario_rol[:20],
+            detalle=limpiar_detalle(detalle),
+            ip=str(ip or "")[:45],
         )
+        return True
+    except Exception:  # noqa: BLE001 - la auditoría no puede romper el flujo
+        logger.exception("No se pudo registrar el evento de auditoría '%s'", tipo)
         return False
-
-
-def reiniciar_circuito():
-    """Restablece el estado del corte de circuito (usado en tests)."""
-    global _CIRCUITO_ABIERTO_HASTA
-    _CIRCUITO_ABIERTO_HASTA = 0
-
-
-def esta_circuito_abierto() -> bool:
-    """Indica si el circuito de corte está actualmente activo."""
-    return time.time() < _CIRCUITO_ABIERTO_HASTA

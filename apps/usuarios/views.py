@@ -44,20 +44,11 @@ class LoginVista(LoginView):
 def _datos_admin():
     """Cifras del inicio del administrador.
 
-    Las que valen None se conectan cuando existan los módulos de ventas
-    y de promociones; la plantilla muestra "—" mientras tanto.
+    Las que valen None se conectan cuando exista el módulo correspondiente;
+    la plantilla muestra "—" mientras tanto.
     """
     activos = Usuario.objects.filter(is_active=True)
     resumen = resumen_dia()
-
-    promos_activas_count = 0
-    try:
-        from apps.auditoria.mongo import get_db
-        db = get_db()
-        if db is not None:
-            promos_activas_count = db.promociones_pantalla.count_documents({"activo": True})
-    except Exception:
-        promos_activas_count = 0
 
     return {
         "usuarios_admin": activos.filter(rol=Usuario.Rol.ADMIN).count(),
@@ -66,7 +57,6 @@ def _datos_admin():
             activo=True, stock_actual__lte=F("stock_minimo")
         ).count(),
         "ventas_dia": resumen["total"],
-        "promociones_activas": promos_activas_count,
         "transacciones_turno": resumen["cantidad"],
     }
 

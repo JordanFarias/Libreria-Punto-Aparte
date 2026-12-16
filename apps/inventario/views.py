@@ -658,6 +658,7 @@ def precios_personalizado(request):
 def reportar_merma(request):
     """Permite registrar stock dañado o merma, descontándolo de forma atómica y auditándolo."""
     from django.db import transaction
+
     from apps.auditoria.servicio import registrar_evento
 
     producto_id_get = request.GET.get("producto")

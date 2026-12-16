@@ -4,9 +4,6 @@
   var raiz = document.getElementById("pantalla-cliente");
   if (!raiz) return;
 
-  var URL_PROMOS = raiz.dataset.urlPromociones;
-  var URL_LOGO = raiz.dataset.logo || "/static/img/logo.svg";
-
   var estados = {
     reposo: document.getElementById("estado-reposo"),
     venta: document.getElementById("estado-venta"),
@@ -14,7 +11,6 @@
     gracias: document.getElementById("estado-gracias"),
   };
   var reconectando = document.getElementById("pantalla-reconectando");
-  var carrusel = document.getElementById("carrusel");
   var lista = document.getElementById("lista-carrito");
   var estadoTexto = document.getElementById("pv-estado-texto");
   var totalVenta = document.getElementById("total-venta");
@@ -22,8 +18,6 @@
   var pvSubtotal = document.getElementById("pv-subtotal");
   var pvDescuento = document.getElementById("pv-descuento");
   var pvIva = document.getElementById("pv-iva");
-  var pvPromo = document.getElementById("pv-promo");
-  var pvPromoImg = document.getElementById("pv-promo-img");
   var totalGracias = document.getElementById("total-gracias");
   var pvPagos = document.getElementById("pv-pagos");
   var pvVuelto = document.getElementById("pv-vuelto");
@@ -43,15 +37,6 @@
   var temporizadorReposo = null;
   var bloqueoReposoHasta = 0;
 
-  var promociones = null;
-  var promocionesEnCurso = null;
-  var carruselActivo = false;
-  var promoVentaActiva = false;
-  var promoVentaIndice = 0;
-  var temporizadorPromo = null;
-  var temporizadorPromoVenta = null;
-  var videoActual = null;
-
   function dinero(valor) {
     return formatoCLP.format(Number(valor) || 0);
   }
@@ -60,189 +45,6 @@
     Object.keys(estados).forEach(function (clave) {
       if (estados[clave]) estados[clave].hidden = clave !== nombre;
     });
-    if (nombre === "reposo") iniciarCarrusel();
-    else detenerCarrusel();
-    promoVentaActiva = nombre === "venta";
-    if (promoVentaActiva) rotarPromoVenta();
-    else {
-      clearTimeout(temporizadorPromoVenta);
-      if (pvPromo) pvPromo.hidden = true;
-    }
-  }
-
-  /* ---------------- promociones (reposo + panel lateral) ---------------- */
-
-  function cargarPromociones() {
-    if (promociones) return Promise.resolve(promociones);
-    if (promocionesEnCurso) return promocionesEnCurso;
-
-    promocionesEnCurso = fetch(URL_PROMOS, {
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-    })
-      .then(function (respuesta) {
-        if (!respuesta.ok) throw new Error("No se pudieron cargar las promociones");
-        return respuesta.json();
-      })
-      .then(function (datos) {
-        var listaPromos = datos && Array.isArray(datos.promociones) ? datos.promociones : [];
-        if (listaPromos.length) promociones = listaPromos;
-        return listaPromos;
-      })
-      .catch(function () {
-        return [];
-      })
-      .then(function (listaPromos) {
-        promocionesEnCurso = null;
-        return listaPromos;
-      });
-
-    return promocionesEnCurso;
-  }
-
-  function detenerVideo() {
-    if (!videoActual) return;
-    try {
-      videoActual.pause();
-      videoActual.removeAttribute("src");
-      videoActual.load();
-    } catch (e) {
-      /* el video pudo haber sido retirado del DOM */
-    }
-    videoActual = null;
-  }
-
-  function siguientePromo() {
-    if (!carruselActivo || !promociones || !promociones.length) return;
-    indicePromo = (indicePromo + 1) % promociones.length;
-    mostrarPromo();
-  }
-
-  function mostrarPromo() {
-    if (!carruselActivo || !promociones || !promociones.length) return;
-
-    clearTimeout(temporizadorPromo);
-    temporizadorPromo = null;
-    detenerVideo();
-
-    var promo = promociones[indicePromo % promociones.length];
-    var nodo;
-    if (promo.tipo_archivo === "video") {
-      nodo = document.createElement("video");
-      nodo.src = promo.ruta_archivo;
-      nodo.autoplay = true;
-      nodo.muted = true;
-      nodo.playsInline = true;
-      nodo.setAttribute("muted", "");
-      nodo.setAttribute("playsinline", "");
-      nodo.addEventListener("ended", siguientePromo);
-      videoActual = nodo;
-    } else {
-      nodo = document.createElement("img");
-      nodo.src = promo.ruta_archivo;
-      nodo.alt = promo.titulo || "Promoción";
-      nodo.addEventListener("error", function () {
-        mostrarLogo();
-      });
-    }
-
-    carrusel.textContent = "";
-    carrusel.appendChild(nodo);
-
-    var segundos = Math.max(2, Number(promo.duracion_segundos) || 10);
-    var espera = promo.tipo_archivo === "video" ? Math.max(segundos, 30) * 1000 : segundos * 1000;
-    temporizadorPromo = setTimeout(siguientePromo, espera);
-  }
-
-  function iniciarCarrusel() {
-    if (carruselActivo) return;
-    carruselActivo = true;
-    cargarPromociones().then(function (listaPromos) {
-      if (!carruselActivo) return;
-      if (!listaPromos.length) {
-        mostrarLogo();
-        return;
-      }
-      indicePromo = 0;
-      mostrarPromo();
-    });
-  }
-
-  function detenerCarrusel() {
-    carruselActivo = false;
-    clearTimeout(temporizadorPromo);
-    temporizadorPromo = null;
-    detenerVideo();
-  }
-
-  // Promoción giratoria en el panel derecho durante la venta (banners de texto o imagen).
-  function rotarPromoVenta() {
-    clearTimeout(temporizadorPromoVenta);
-    cargarPromociones().then(function (listaPromos) {
-      if (!promoVentaActiva) return;
-      if (!listaPromos.length || !pvPromo) {
-        if (pvPromo) pvPromo.hidden = true;
-        return;
-      }
-      var promo = listaPromos[promoVentaIndice % listaPromos.length];
-      promoVentaIndice += 1;
-
-      pvPromo.textContent = "";
-      if (promo.ruta_archivo && promo.tipo_archivo !== "video") {
-        var img = document.createElement("img");
-        img.src = promo.ruta_archivo;
-        img.alt = promo.titulo || "Promoción";
-        pvPromo.appendChild(img);
-      } else {
-        var caja = document.createElement("div");
-        caja.style.padding = "1rem";
-        caja.style.textAlign = "center";
-        caja.style.background = "#EFF6FF";
-        caja.style.borderRadius = "12px";
-        caja.style.border = "1px solid #BFDBFE";
-        caja.style.width = "100%";
-        caja.style.boxSizing = "border-box";
-
-        var tit = document.createElement("p");
-        tit.style.margin = "0";
-        tit.style.fontWeight = "700";
-        tit.style.color = "#0B3B73";
-        tit.style.fontSize = "1.1rem";
-        tit.textContent = (promo.titulo || "");
-        caja.appendChild(tit);
-
-        if (promo.subtitulo) {
-          var sub = document.createElement("p");
-          sub.style.margin = "0.25rem 0 0";
-          sub.style.fontWeight = "600";
-          sub.style.color = "#D32F2F";
-          sub.style.fontSize = "0.95rem";
-          sub.textContent = promo.subtitulo;
-          caja.appendChild(sub);
-        }
-        if (promo.vigencia) {
-          var vig = document.createElement("p");
-          vig.style.margin = "0.25rem 0 0";
-          vig.style.color = "#64748B";
-          vig.style.fontSize = "0.8rem";
-          vig.textContent = promo.vigencia;
-          caja.appendChild(vig);
-        }
-        pvPromo.appendChild(caja);
-      }
-      pvPromo.hidden = false;
-      var segundos = Math.max(4, Number(promo.duracion_segundos) || 10);
-      temporizadorPromoVenta = setTimeout(rotarPromoVenta, segundos * 1000);
-    });
-  }
-
-  function mostrarLogo() {
-    carrusel.textContent = "";
-    var logo = document.createElement("img");
-    logo.className = "pantalla-logo";
-    logo.src = URL_LOGO;
-    logo.alt = "Librería Punto Aparte";
-    carrusel.appendChild(logo);
   }
 
   /* ---------------- estados ---------------- */
@@ -264,7 +66,8 @@
 
       var cantidad = document.createElement("span");
       cantidad.className = "pantalla-item-cantidad";
-      cantidad.textContent = "×" + (item.cantidad || 0);
+      var nCantidad = Number(item.cantidad) || 0;
+      cantidad.textContent = nCantidad === 1 ? "1 unid." : nCantidad + " unids.";
 
       var precio = document.createElement("span");
       precio.className = "pantalla-item-precio";

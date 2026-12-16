@@ -6,22 +6,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pantalla del cliente — Punto Aparte</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
-  <link rel="stylesheet" href="{% static 'css/base.css' %}?v=20261115-descuentos">
-  <link rel="stylesheet" href="{% static 'css/pantalla.css' %}?v=20261115-descuentos">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}?v=20261216-ajustes">
+  <link rel="stylesheet" href="{% static 'css/pantalla.css' %}?v=20261216-ajustes">
 </head>
 <body class="pantalla-body">
-  <div id="pantalla-cliente"
-       class="pantalla"
-       data-url-promociones="{% url 'pantalla:api_promociones' %}"
-       data-logo="{% static 'img/logo.svg' %}"
-       aria-live="polite">
+  <div id="pantalla-cliente" class="pantalla" aria-live="polite">
 
-    <!-- ============ REPOSO: carrusel de promociones ============ -->
+    <!-- ============ REPOSO: bienvenida ============ -->
     <section id="estado-reposo" class="pantalla-estado pantalla-reposo">
-      <div id="carrusel" class="pantalla-carrusel">
-        <img class="pantalla-logo" src="{% static 'img/logo.svg' %}" alt="Librería Punto Aparte">
+      <div class="bienvenida-card">
+        <img class="bienvenida-logo" src="{% static 'img/logo.svg' %}"
+             alt="Librería Punto Aparte">
+        <p class="bienvenida-eyebrow">Librería Punto Aparte</p>
+        <h1 class="bienvenida-titulo">Bienvenido a Librería Punto Aparte</h1>
+        <p class="bienvenida-sub">Caja lista para atenderle</p>
       </div>
-      <p class="pantalla-bienvenida">Bienvenido/a a Librería Punto Aparte</p>
     </section>
 
     <!-- ============ VENTA ACTIVA: 60% ticket · 40% total ============ -->
@@ -47,16 +46,13 @@
             <dt>Neto</dt><dd id="pv-neto">$0</dd>
             <dt>IVA (19%)</dt><dd id="pv-iva">$0</dd>
           </dl>
-          <div id="pv-promo" class="pv-promo" hidden>
-            <img id="pv-promo-img" src="" alt="">
-          </div>
         </aside>
       </div>
     </section>
 
     <!-- ============ VENTA PAUSADA ============ -->
     <section id="estado-pausada" class="pantalla-estado pantalla-pausada" hidden>
-      <p class="pausada-icono">⏸</p>
+      <p class="pausada-icono" aria-hidden="true">⏸</p>
       <p class="pausada-titulo">Su compra está en espera</p>
       <p id="pausada-detalle" class="pausada-detalle"></p>
       <p class="pausada-aviso">El cajero atenderá al siguiente cliente y volverá en un momento.</p>
@@ -78,6 +74,6 @@
     </div>
   </div>
 
-  <script src="{% static 'js/pantalla.js' %}?v=20261115-descuentos"></script>
+  <script src="{% static 'js/pantalla.js' %}?v=20261216-ajustes"></script>
 </body>
 </html>

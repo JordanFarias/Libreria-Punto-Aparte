@@ -95,17 +95,33 @@ def test_si_falla_el_cambio_de_estado_no_queda_reposicion_parcial(venta, admin_u
     assert stock_de(venta) == 2 and Venta.objects.get(pk=venta.pk).estado == "completada"
 
 
-def test_un_fallo_de_la_auditoria_externa_no_deshace_la_anulacion(venta, admin_user, monkeypatch,
-                                                                  django_capture_on_commit_callbacks):
-    import apps.auditoria.mongo as mongo
+def test_un_fallo_de_la_auditoria_no_deshace_la_anulacion(venta, admin_user, monkeypatch,
+                                                          django_capture_on_commit_callbacks):
+    from apps.auditoria import servicio
 
-    def sin_mongo():
-        raise ConnectionError("Mongo caído")
-    monkeypatch.setattr(mongo, "get_db", sin_mongo)
+    def falla(*args, **kwargs):
+        raise RuntimeError("auditoría caída")
+
+    monkeypatch.setattr(servicio, "registrar_evento", falla)
     with django_capture_on_commit_callbacks(execute=True):
         services.anular_venta(venta, admin_user, "motivo")
     venta.refresh_from_db()
     assert venta.estado == "anulada" and stock_de(venta) == 5
+
+
+def test_la_anulacion_queda_en_el_registro_de_auditoria(
+    venta, admin_user, django_capture_on_commit_callbacks
+):
+    from apps.auditoria.models import EventoAuditoria
+
+    with django_capture_on_commit_callbacks(execute=True):
+        services.anular_venta(venta, admin_user, "Error de digitación")
+
+    evento = EventoAuditoria.objects.get(tipo="venta_anulada")
+    assert evento.usuario == admin_user
+    assert evento.usuario_nombre == admin_user.username
+    assert evento.detalle["venta_id"] == venta.pk
+    assert evento.detalle["motivo"] == "Error de digitación"
 
 
 def test_la_base_exige_datos_de_anulacion(venta, admin_user):

@@ -47,7 +47,6 @@
   var elTicketCancelar = document.getElementById("pos-ticket-cancelar");
   var elTicketChip = document.getElementById("pos-ticket-chip");
   var elTicketChipTexto = document.getElementById("pos-ticket-chip-texto");
-  var elTicketChipX = document.getElementById("pos-ticket-chip-x");
   var elTicketNotificacion = document.getElementById("pos-ticket-notificacion");
   var elBtnReintentar = document.getElementById("pos-ticket-reintentar");
 
@@ -58,7 +57,6 @@
   var elChipDescuento = document.getElementById("pos-chip-descuento");
   var elChipDescuentoTexto = document.getElementById("pos-chip-descuento-texto");
   var elChipDescuentoX = document.getElementById("pos-chip-descuento-x");
-  var elNota = document.getElementById("pos-nota");
   var elModalDescuento = document.getElementById("pos-modal-descuento");
   var elDescPctInput = document.getElementById("pos-desc-nuevo-pct");
   var elDescMontoInput = document.getElementById("pos-desc-nuevo-monto");
@@ -413,9 +411,34 @@
   }
 
   function cambiarCantidad(id, cantidad) {
+    seleccionado = id;
     var items = itemsActuales();
     items.forEach(function (i) { if (i.producto_id === id) i.cantidad = cantidad; });
     return aplicar(items);
+  }
+
+  function marcarSeleccion() {
+    var nodos = elCarrito.querySelectorAll(".pos-linea");
+    Array.prototype.forEach.call(nodos, function (nodo) {
+      nodo.classList.toggle("pos-linea-sel", Number(nodo.dataset.id) === seleccionado);
+    });
+  }
+
+  function ajustarCantidadSeleccionada(delta) {
+    if (!lineas.length) return;
+    var linea = lineas.filter(function (l) { return l.producto_id === seleccionado; })[0];
+    if (!linea) linea = lineas[lineas.length - 1];
+    seleccionado = linea.producto_id;
+    marcarSeleccion();
+    var nueva = linea.cantidad + delta;
+    if (nueva < 1) return;
+    if (nueva > linea.stock) {
+      if (linea.cantidad >= linea.stock) {
+        toast("Stock insuficiente: quedan " + linea.stock + ".", true);
+      }
+      return;
+    }
+    cambiarCantidad(linea.producto_id, nueva);
   }
 
   function quitar(id) {
@@ -477,6 +500,11 @@
       nItems += l.cantidad;
       var fila = el("div", "pos-linea");
       fila.dataset.id = String(l.producto_id);
+      if (seleccionado === l.producto_id) fila.classList.add("pos-linea-sel");
+      fila.addEventListener("click", function () {
+        seleccionado = l.producto_id;
+        marcarSeleccion();
+      });
 
       fila.appendChild(el("div", "pos-linea-nombre", l.nombre));
 
@@ -580,7 +608,6 @@
     if (!hayGeneral && hayPct) elChipDescuentoTexto.textContent = descuentoPct + "%";
     else if (!hayGeneral && hayMonto) elChipDescuentoTexto.textContent = dinero(descuentoMonto);
 
-    elNota.value = notaVenta;
     actualizarEspera();
 
     document.dispatchEvent(
@@ -705,21 +732,27 @@
     var id = Number(inp.dataset.id);
     var actual = lineas.filter(function (l) { return l.producto_id === id; })[0];
     if (!actual) return;
+
     var texto = inp.value.trim();
+    if (texto === "") texto = "1";
     if (inp.dataset.hecho === texto) return;
+
     var valor = Number(texto);
     if (!/^\d+$/.test(texto) || !Number.isInteger(valor) || valor < 1) {
-      toast("La cantidad debe ser un número entero mayor que cero.", true);
+      toast("La cantidad debe ser un número entero mayor o igual a 1.", true);
       inp.value = String(actual.cantidad);
       inp.dataset.hecho = inp.value;
       return;
     }
+
     if (valor > actual.stock) {
-      toast("Stock insuficiente: quedan " + actual.stock + ".", true);
       inp.value = String(actual.stock);
       inp.dataset.hecho = inp.value;
+      toast("Solo hay " + actual.stock + " en stock; cantidad ajustada.", false);
+      if (actual.cantidad !== actual.stock) cambiarCantidad(id, actual.stock);
       return;
     }
+
     inp.dataset.hecho = texto;
     cambiarCantidad(id, valor);
   }
@@ -731,11 +764,32 @@
       ev.preventDefault();
       confirmarCantidad(inp);
       enfocarBuscador();
-    } else if (ev.key === "Escape") {
+      return;
+    }
+    if (ev.key === "Escape") {
       ev.preventDefault();
       inp.value = inp.dataset.hecho; // descarta lo escrito
       enfocarBuscador();
+      return;
     }
+    // Solo dígitos y teclas de edición/navegación dentro del input.
+    var permitidas = [
+      "Backspace", "Delete", "Tab", "ArrowLeft", "ArrowRight",
+      "ArrowUp", "ArrowDown", "Home", "End",
+    ];
+    if (permitidas.indexOf(ev.key) !== -1 || ev.ctrlKey || ev.metaKey) return;
+    if (!/^\d$/.test(ev.key)) ev.preventDefault();
+  });
+
+  elCarrito.addEventListener("paste", function (ev) {
+    var inp = ev.target.closest && ev.target.closest(".pos-cantidad");
+    if (!inp) return;
+    ev.preventDefault();
+    var pegado = (ev.clipboardData || window.clipboardData).getData("text") || "";
+    var limpio = pegado.replace(/\D/g, "").replace(/^0+/, "");
+    if (!limpio) return;
+    inp.value = limpio;
+    confirmarCantidad(inp);
   });
 
   elCarrito.addEventListener("focusout", function (ev) {
@@ -803,10 +857,6 @@
   elModalDescuento.addEventListener("keydown", function (ev) {
     if (ev.key === "Enter") { ev.preventDefault(); aplicarDescuentoDialogo(); }
   });
-
-  // ---------- nota de venta ----------
-
-  elNota.addEventListener("input", function () { notaVenta = elNota.value; });
 
   // ---------- ventas en espera (localStorage) ----------
 
@@ -1177,15 +1227,6 @@
     enfocarBuscador();
   });
 
-  elTicketChipX.addEventListener("click", function () {
-    ticketActivo = null;
-    if (lineas.length) guardarCarrito();
-    else limpiarCarritoGuardado();
-    dibujar();
-    toast("Ticket desvinculado del carrito.");
-    enfocarBuscador();
-  });
-
   // ---------- documento (boleta / factura) ----------
 
   // RUT módulo 11 en vivo (igual que el servidor).
@@ -1419,10 +1460,6 @@
             .textContent = dinero(Math.max(0, Number(inp.value) - r.total));
         }
       });
-      inp.addEventListener("keydown", function (ev) {
-        if (ev.key === "Enter") { ev.preventDefault(); if (!elConfirmar.disabled) confirmarCobro(); }
-      });
-
       fila.appendChild(sel);
       fila.appendChild(inp);
       if (pagos.length > 1) {
@@ -1784,7 +1821,36 @@
   elConfirmar.addEventListener("click", confirmarCobro);
   elModalCobro.addEventListener("close", function () { if (!cobrando) enfocarBuscador(); });
 
+  // Enter en cualquier parte del modal confirma el cobro si el monto ya está cubierto
+  // (se excluyen botones y selects para no interferir con su comportamiento nativo).
+  elModalCobro.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Enter" || ev.defaultPrevented || cobrando) return;
+    var destino = ev.target;
+    if (destino && destino.tagName === "SELECT") return;
+    if (destino && destino.tagName === "BUTTON" && destino !== elConfirmar) return;
+    if (elConfirmar.disabled) return;
+    var r = evaluarPagos();
+    if (!r.valido || r.pendiente !== 0) return;
+    ev.preventDefault();
+    confirmarCobro();
+  });
+
   document.addEventListener("keydown", function (ev) {
+    var destino = ev.target;
+    var escribiendo = destino && (
+      destino.tagName === "INPUT" ||
+      destino.tagName === "TEXTAREA" ||
+      destino.tagName === "SELECT" ||
+      destino.isContentEditable
+    );
+    var dialogoAbierto = document.querySelector("dialog[open]");
+    if (!escribiendo && !dialogoAbierto &&
+        (ev.key === "+" || ev.key === "=" || ev.key === "-")) {
+      ev.preventDefault();
+      ajustarCantidadSeleccionada(ev.key === "-" ? -1 : 1);
+      return;
+    }
+
     var ctrlK = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k";
     if (ev.key === "F2" || ctrlK) {
       ev.preventDefault();

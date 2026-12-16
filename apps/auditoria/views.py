@@ -2,42 +2,14 @@
 Vistas de la app auditoría.
 Acceso exclusivo para el rol administrador.
 """
-import math
-from datetime import datetime, timezone
-from datetime import time as dtime
-
+from django.core.paginator import Paginator
 from django.shortcuts import render
+from django.utils.dateparse import parse_date
 
-from apps.auditoria.mongo import get_db
+from apps.auditoria.models import EventoAuditoria
 from apps.usuarios.permisos import rol_requerido
 
-
-class PaginaAuditoria:
-    """Estructura compatible con el componente paginacion.html."""
-
-    def __init__(self, items, page, total_items, por_pagina=25):
-        self.object_list = items
-        self.number = page
-        self.num_pages = max(1, math.ceil(total_items / por_pagina))
-        self.has_previous = page > 1
-        self.has_next = page < self.num_pages
-        self.previous_page_number = page - 1
-        self.next_page_number = page + 1
-        self.has_other_pages = self.num_pages > 1
-
-        class PaginatorStub:
-            def __init__(self, num_pages, count):
-                self.num_pages = num_pages
-                self.count = count
-                self.page_range = range(1, num_pages + 1)
-
-        self.paginator = PaginatorStub(self.num_pages, total_items)
-
-    def __iter__(self):
-        return iter(self.object_list)
-
-    def __len__(self):
-        return len(self.object_list)
+POR_PAGINA = 25
 
 
 @rol_requerido("admin")
@@ -55,7 +27,7 @@ def historial_merma(request):
 @rol_requerido("admin")
 def auditoria_lista(request):
     """
-    Lista de eventos de auditoría almacenados en MongoDB.
+    Lista de eventos de auditoría guardados en PostgreSQL.
     Permite filtrar por tipo de evento, nombre de usuario y rango de fechas.
     """
     filtro_tipo = request.GET.get("tipo", "").strip()
@@ -63,74 +35,29 @@ def auditoria_lista(request):
     fecha_desde_str = request.GET.get("fecha_desde", "").strip()
     fecha_hasta_str = request.GET.get("fecha_hasta", "").strip()
 
-    try:
-        page = int(request.GET.get("page", 1))
-        if page < 1:
-            page = 1
-    except (ValueError, TypeError):
-        page = 1
+    eventos = EventoAuditoria.objects.all()
 
-    por_pagina = 25
-    mongo_disponible = True
-    eventos = []
-    total_eventos = 0
-    tipos_disponibles = []
+    if filtro_tipo:
+        eventos = eventos.filter(tipo=filtro_tipo)
+    if filtro_usuario:
+        eventos = eventos.filter(usuario_nombre__icontains=filtro_usuario)
 
-    db = get_db()
-    if db is None:
-        mongo_disponible = False
-    else:
-        try:
-            col = db.auditoria
+    fecha_desde = parse_date(fecha_desde_str)
+    if fecha_desde:
+        eventos = eventos.filter(fecha__date__gte=fecha_desde)
 
-            # Obtener lista de tipos distintos para el select del filtro
-            tipos_disponibles = sorted(col.distinct("tipo"))
+    fecha_hasta = parse_date(fecha_hasta_str)
+    if fecha_hasta:
+        eventos = eventos.filter(fecha__date__lte=fecha_hasta)
 
-            # Construir filtro
-            query = {}
-            if filtro_tipo:
-                query["tipo"] = filtro_tipo
+    tipos_disponibles = list(
+        EventoAuditoria.objects.values_list("tipo", flat=True)
+        .order_by("tipo")
+        .distinct()
+    )
 
-            if filtro_usuario:
-                query["usuario.username"] = {"$regex": filtro_usuario, "$options": "i"}
-
-            filtro_fecha = {}
-            if fecha_desde_str:
-                try:
-                    f_desde = datetime.strptime(fecha_desde_str, "%Y-%m-%d")
-                    filtro_fecha["$gte"] = datetime.combine(
-                        f_desde.date(), dtime.min, tzinfo=timezone.utc
-                    )
-                except ValueError:
-                    pass
-
-            if fecha_hasta_str:
-                try:
-                    f_hasta = datetime.strptime(fecha_hasta_str, "%Y-%m-%d")
-                    filtro_fecha["$lte"] = datetime.combine(
-                        f_hasta.date(), dtime.max, tzinfo=timezone.utc
-                    )
-                except ValueError:
-                    pass
-
-            if filtro_fecha:
-                query["fecha"] = filtro_fecha
-
-            total_eventos = col.count_documents(query)
-            skip = (page - 1) * por_pagina
-
-            cursor = (
-                col.find(query)
-                .sort("fecha", -1)
-                .skip(skip)
-                .limit(por_pagina)
-            )
-            eventos = list(cursor)
-
-        except Exception:
-            mongo_disponible = False
-
-    page_obj = PaginaAuditoria(eventos, page, total_eventos, por_pagina)
+    paginador = Paginator(eventos, POR_PAGINA)
+    page_obj = paginador.get_page(request.GET.get("page"))
 
     # Parámetros adicionales para mantener los filtros en la paginación
     params = []
@@ -145,7 +72,6 @@ def auditoria_lista(request):
     query_extra = "&".join(params)
 
     context = {
-        "mongo_disponible": mongo_disponible,
         "eventos": page_obj,
         "tipos_disponibles": tipos_disponibles,
         "filtro_tipo": filtro_tipo,

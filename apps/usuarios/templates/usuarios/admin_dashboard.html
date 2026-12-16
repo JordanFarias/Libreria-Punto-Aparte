@@ -41,15 +41,6 @@
   </article>
 
   <article class="kpi">
-    <div class="kpi-icono">{% include "componentes/icono.html" with nombre="promociones" %}</div>
-    <div>
-      <p class="kpi-etiqueta">Promociones activas en pantalla</p>
-      <p class="kpi-valor">{{ promociones_activas|default_if_none:"—" }}</p>
-      {% if promociones_activas is None %}<p class="kpi-detalle">Se mostrará cuando esté la gestión de promociones</p>{% endif %}
-    </div>
-  </article>
-
-  <article class="kpi">
     <div class="kpi-icono">{% include "componentes/icono.html" with nombre="boleta" %}</div>
     <div>
       <p class="kpi-etiqueta">Transacciones del turno</p>
@@ -67,7 +58,6 @@
   <a class="acceso" href="{% url 'ventas:historial' %}?tipo=boleta">{% include "componentes/icono.html" with nombre="boleta" %} Boletas y Facturas</a>
   <a class="acceso" href="{% url 'inventario:inicio' %}">{% include "componentes/icono.html" with nombre="inventario" %} Gestionar inventario</a>
   <a class="acceso" href="{% url 'usuarios:gestion' %}">{% include "componentes/icono.html" with nombre="usuarios" %} Administrar usuarios</a>
-  <a class="acceso" href="{% url 'pantalla_admin:lista' %}">{% include "componentes/icono.html" with nombre="promociones" %} Promociones de la pantalla</a>
   <a class="acceso" href="{% url 'reportes:inicio' %}">{% include "componentes/icono.html" with nombre="reportes" %} Ver reportes</a>
   <a class="acceso" href="{% url 'auditoria:inicio' %}">{% include "componentes/icono.html" with nombre="auditoria" %} Auditoría</a>
 </div>

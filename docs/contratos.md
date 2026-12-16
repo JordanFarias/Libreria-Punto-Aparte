@@ -1,7 +1,7 @@
 # Contratos de Integración entre Módulos
 
 **Sistema POS — Librería Punto Aparte (Talca, Chile)**  
-*Documento de referencia para Darek (Ventas/POS), Julio (Inventario/Reportes/Promociones) y Jordan (Usuarios/Pantalla/Auditoría).*
+*Documento de referencia para Darek (Ventas/POS), Julio (Inventario/Reportes) y Jordan (Usuarios/Pantalla/Auditoría).*
 
 ---
 
@@ -102,7 +102,7 @@ La pantalla del cliente corre en una ventana secundaria del navegador en el mism
   "total": 3780
 }
 
-// Estado reposo (carrusel o logo)
+// Estado reposo (pantalla de bienvenida)
 {
   "tipo": "reposo"
 }
@@ -127,9 +127,9 @@ notificar_venta_finalizada(total=3780)
 
 ---
 
-## 3. Servicio de Auditoría (MongoDB) (Responsable: Jordan / Consumidores: Todos)
+## 3. Servicio de Auditoría (PostgreSQL) (Responsable: Jordan / Consumidores: Todos)
 
-Permite registrar eventos de negocio y de seguridad en la colección `auditoria` de MongoDB.
+Permite registrar eventos de negocio y de seguridad en la tabla `auditoria_eventoauditoria`.
 
 ### 3.1 Función `registrar_evento`
 - **Módulo:** `apps.auditoria.servicio`
@@ -138,7 +138,7 @@ Permite registrar eventos de negocio y de seguridad en la colección `auditoria`
   from apps.auditoria.servicio import registrar_evento
 
   registrar_evento(
-      tipo="venta_cobrada",         # str: login, logout, login_fallido, venta_cobrada, anulacion, stock_ajustado, usuario_creado, etc.
+      tipo="venta_cobrada",         # str: login, logout, login_fallido, venta_cobrada, venta_anulada, cierre_caja, merma_stock, ajuste_precios, usuario_creado, etc.
       usuario=request.user,          # Usuario o None si no autenticado
       detalle={                      # dict con datos de contexto (sin contraseñas)
           "venta_id": venta.id,
@@ -149,35 +149,13 @@ Permite registrar eventos de negocio y de seguridad en la colección `auditoria`
   )
   ```
 - **Garantías:**
-  - **No bloqueante ni crítico:** Si MongoDB no responde, registra un warning en el logger de Python y devuelve `False`. Nunca lanza excepciones a la vista que interrumpe la venta o el login.
-  - **Corte de circuito:** Si hay fallo de conexión, espera 30 segundos antes de volver a intentar conectar a Mongo.
-  - **Seguridad:** Nunca registrar contraseñas, PINs ni datos de tarjetas.
+  - **No bloqueante ni crítico:** si el guardado falla, registra el error en el logger de Python y devuelve `False`. Nunca lanza excepciones a la vista que interrumpe la venta o el login.
+  - **Seguridad:** nunca registra contraseñas, PINs ni datos de tarjetas.
+  - **Histórico:** guarda una copia del nombre y rol del usuario para que los eventos sigan siendo legibles si la cuenta se elimina.
 
 ---
 
-## 4. Colección MongoDB `promociones_pantalla` (Responsable: Julio / Consumidor: Jordan)
-
-Para el carrusel de la pantalla cliente en reposo, Julio gestiona los documentos en MongoDB con esta estructura:
-
-```json
-{
-  "_id": "ObjectId(...)",
-  "titulo": "Promoción Vuelta a Clases",
-  "tipo_archivo": "imagen",          // "imagen" o "video"
-  "ruta_archivo": "/media/promociones/promo1.jpg",
-  "duracion_segundos": 10,           // tiempo en pantalla antes de cambiar
-  "activo": true,                    // solo las activas se muestran
-  "orden": 1                         // orden de rotación ascendente
-}
-```
-
-Endpoint de lectura pública implementado por Jordan:
-- `GET /pantalla/api/promociones/` (retorna solo documentos con `activo: true` ordenados por `orden`).
-- Si Mongo está caído o la colección está vacía, la pantalla cliente muestra automáticamente `static/img/logo.svg`.
-
----
-
-## 5. Nombres de URL, Rutas y Permisos
+## 4. Nombres de URL, Rutas y Permisos
 
 | Módulo | Nombre de URL Django | Ruta | Roles Permitidos |
 |---|---|---|---|

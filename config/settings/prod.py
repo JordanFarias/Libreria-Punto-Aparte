@@ -19,7 +19,7 @@ CSRF_TRUSTED_ORIGINS = [
 _db_url = os.getenv("DATABASE_URL", "").strip()
 if _db_url:
     _u = urlparse(_db_url)
-    DATABASES["default"] = {
+    DATABASES["default"] = {  # noqa: F405 - viene de base.py (import *)
         "ENGINE": "django.db.backends.postgresql",
         "NAME": _u.path.lstrip("/"),
         "USER": unquote(_u.username or ""),

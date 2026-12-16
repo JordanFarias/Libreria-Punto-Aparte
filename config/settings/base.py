@@ -85,10 +85,6 @@ DATABASES = {
     }
 }
 
-# MongoDB (Base de datos NoSQL para promociones y auditoría)
-MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
-MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "punto_aparte")
-
 # Integración con el cotizador externo.
 # El token nunca se expone al navegador: solo lo usa el cliente HTTP del servidor.
 TOKEN_INTEGRACION = os.environ.get("TOKEN_INTEGRACION", "")
@@ -142,7 +138,6 @@ INACTIVIDAD_MINUTOS = int(os.getenv("INACTIVIDAD_MINUTOS", "30"))
 RUTAS_PUBLICAS = [
     "/usuarios/login/",
     "/pantalla/cliente/",
-    "/pantalla/api/promociones/",
     "/api/integracion/",
     "/static/",
     "/media/",
