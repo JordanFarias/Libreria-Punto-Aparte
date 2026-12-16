@@ -178,6 +178,7 @@ def _solicitar(metodo, url, payload=None):
     headers = {
         "Accept": "application/json",
         "Authorization": f"Bearer {token}",
+        "User-Agent": "LibreriaPuntoAparte-POS/1.0",
     }
     cuerpo = None
     if payload is not None:
