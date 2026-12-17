@@ -25,6 +25,18 @@ def historial_merma(request):
 
 
 @rol_requerido("admin")
+def historial_ventas(request):
+    """
+    Historial de ventas dentro de la sección de Auditoría: reutiliza la
+    misma lógica y tabla del historial de Punto de Venta.
+    """
+    from apps.ventas.views import _contexto_historial
+
+    contexto = _contexto_historial(request)
+    return render(request, "auditoria/historial_ventas.html", contexto)
+
+
+@rol_requerido("admin")
 def auditoria_lista(request):
     """
     Lista de eventos de auditoría guardados en PostgreSQL.

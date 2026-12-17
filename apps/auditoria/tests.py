@@ -204,6 +204,25 @@ def test_vista_auditoria_filtra_por_rango_de_fechas(client, admin_user):
     assert viejo.detalle["mensaje"] not in contenido
 
 
+def test_historial_ventas_se_renderiza_dentro_de_auditoria(client, admin_user):
+    client.force_login(admin_user)
+    res = client.get(reverse("auditoria:ventas"))
+    contenido = res.content.decode()
+
+    assert res.status_code == 200
+    assert "Historial de ventas" in contenido
+    assert "Registro de Eventos" in contenido
+    assert "Historial de Merma" in contenido
+    assert f'href="{reverse("auditoria:ventas")}"' in contenido
+    assert 'class="activo">Historial de Ventas</a>' in contenido
+
+
+def test_historial_ventas_de_auditoria_bloquea_vendedor(client, vendedor_user):
+    client.force_login(vendedor_user)
+    res = client.get(reverse("auditoria:ventas"))
+    assert res.status_code == 403
+
+
 def test_historial_merma_solo_muestra_mermas(client, admin_user):
     registrar_evento("login", usuario=admin_user, detalle={"mensaje": "un login"})
     registrar_evento(

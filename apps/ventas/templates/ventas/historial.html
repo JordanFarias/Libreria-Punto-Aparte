@@ -41,7 +41,7 @@
         </select>
       </label>
       <button type="submit">Filtrar</button>
-      <a href="{% url 'ventas:historial' %}">Limpiar</a>
+      <a href="{% block url_limpiar %}{% url 'ventas:historial' %}{% endblock %}">Limpiar</a>
     </form>
   {% else %}
     <p class="pos-aviso">Se muestran tus ventas de hoy.</p>
@@ -97,6 +97,6 @@
     </nav>
   {% endif %}
 
-  <p><a href="{% url 'ventas:pos' %}">← Volver al POS</a></p>
+  <p><a href="{% block url_volver %}{% url 'ventas:pos' %}{% endblock %}">{% block texto_volver %}← Volver al POS{% endblock %}</a></p>
 </section>
 {% endblock %}

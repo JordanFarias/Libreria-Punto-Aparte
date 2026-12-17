@@ -475,7 +475,8 @@ def test_admin_ve_sidebar_completa(client, admin):
     assert "sidebar-subpanel" in html
     assert "Resumen / Dashboard" in html
     assert 'title="Reportes"' in html
-    assert 'title="Usuarios"' in html
+    assert 'title="Usuarios"' not in html
+    assert html.count('title="Mi cuenta"') == 1
     assert 'title="Auditoría"' in html
 
 
@@ -488,11 +489,11 @@ def test_vendedor_sidebar_filtrada(client, vendedor):
     assert 'title="Auditoría"' not in html
 
 
-def test_subpanel_inventario_muestra_ajustes_precios(client, admin):
+def test_subpanel_inventario_no_muestra_ajustes_precios(client, admin):
     client.force_login(admin)
     html = client.get(reverse("inventario:inicio")).content.decode()
-    assert "Ajustes de Precios" in html
-    assert reverse("inventario:precios") in html
+    assert "Ajustes de Precios" not in html
+    assert reverse("inventario:precios") not in html
 
 
 def test_pos_marca_body_para_colapsar_subpanel(client, admin):

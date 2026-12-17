@@ -27,10 +27,6 @@
       {% include "componentes/icono.html" with nombre="etiqueta" %}
     </a>
 
-    <a href="{% url 'usuarios:gestion' %}" title="Usuarios"
-       class="{% if 'usuarios:gestion' in vn %}activo{% endif %}">
-      {% include "componentes/icono.html" with nombre="usuarios" %}
-    </a>
     {% endif %}
 
     {% if user.es_admin %}
@@ -100,8 +96,6 @@
            class="{% if vn == 'inventario:marcas' %}activo{% endif %}">Marcas</a>
         <a href="{% url 'inventario:proveedores' %}"
            class="{% if vn == 'inventario:proveedores' %}activo{% endif %}">Proveedores</a>
-        <a href="{% url 'inventario:precios' %}"
-           class="{% if 'inventario:precios' in vn %}activo{% endif %}">Ajustes de Precios</a>
       {% endif %}
 
     {# ---------- Reportes (admin) ---------- #}
@@ -128,7 +122,8 @@
       <p class="sidebar-subpanel-titulo">Auditoría</p>
       <a href="{% url 'auditoria:inicio' %}"
          class="{% if vn == 'auditoria:inicio' and not request.GET.tipo %}activo{% endif %}">Registro de Eventos</a>
-      <a href="{% url 'ventas:historial' %}">Historial de Ventas</a>
+      <a href="{% url 'auditoria:ventas' %}"
+         class="{% if vn == 'auditoria:ventas' %}activo{% endif %}">Historial de Ventas</a>
       <a href="{% url 'auditoria:mermas' %}"
          class="{% if vn == 'auditoria:mermas' %}activo{% endif %}">Historial de Merma</a>
 

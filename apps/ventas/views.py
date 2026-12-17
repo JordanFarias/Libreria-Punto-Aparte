@@ -432,6 +432,11 @@ def api_boleta(request, pk):
 
 @rol_requerido(ADMIN, VENDEDOR)
 def historial(request):
+    contexto = _contexto_historial(request)
+    return render(request, "ventas/historial.html", contexto)
+
+
+def _contexto_historial(request):
     admin = es_admin(request.user)
     qs = _ventas_visibles(request.user)
 
@@ -477,7 +482,7 @@ def historial(request):
         "tipos_documento": Venta.TipoDocumento.choices,
         "consulta": consulta.urlencode(),
     }
-    return render(request, "ventas/historial.html", contexto)
+    return contexto
 
 
 @rol_requerido(ADMIN, VENDEDOR)
