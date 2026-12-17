@@ -11,7 +11,7 @@ from django.db.models import Case, IntegerField, Q, Value, When
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from .models import Producto
 
@@ -165,3 +165,54 @@ def consultar_stock(request):
         )
 
     return JsonResponse({"results": resultados})
+
+
+TAMANO_PAGINA_CATALOGO = 500
+
+
+@csrf_exempt
+@require_GET
+def catalogo(request):
+    """GET /api/integracion/catalogo?pagina=N — catálogo completo para el cotizador.
+
+    Entrega todos los productos (activos e inactivos) por páginas de 500,
+    ordenados por id. El cotizador recorre las páginas hasta que ``siguiente``
+    sea ``null`` y deja inactivos los productos que ya no aparecen.
+    """
+    if not _token_autorizado(request):
+        return JsonResponse({"detalle": DETALLE_NO_AUTORIZADO}, status=401)
+    try:
+        pagina = int(request.GET.get("pagina", "1"))
+    except ValueError:
+        return JsonResponse({"detalle": DETALLE_DATOS_INVALIDOS}, status=400)
+    if pagina < 1:
+        return JsonResponse({"detalle": DETALLE_DATOS_INVALIDOS}, status=400)
+
+    inicio = (pagina - 1) * TAMANO_PAGINA_CATALOGO
+    filas = list(
+        Producto.objects.select_related("categoria", "marca")
+        .order_by("id")[inicio : inicio + TAMANO_PAGINA_CATALOGO + 1]
+    )
+    hay_mas = len(filas) > TAMANO_PAGINA_CATALOGO
+    productos = [
+        {
+            "sku": p.sku,
+            "codigo_barras": p.codigo_barras or "",
+            "nombre": p.nombre,
+            "precio": max(int(p.precio_venta), 0),
+            "stock": max(int(p.stock_actual), 0),
+            "activo": bool(p.activo),
+            "categoria": p.categoria.nombre if p.categoria_id else "",
+            "marca": p.marca.nombre if p.marca_id else "",
+            "articulo": p.articulo,
+            "actualizado": p.actualizado.isoformat(),
+        }
+        for p in filas[:TAMANO_PAGINA_CATALOGO]
+    ]
+    return JsonResponse(
+        {
+            "productos": productos,
+            "pagina": pagina,
+            "siguiente": pagina + 1 if hay_mas else None,
+        }
+    )

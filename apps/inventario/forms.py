@@ -1,8 +1,28 @@
 """Formularios del modulo de inventario."""
 from django import forms
 from django.core.exceptions import ValidationError
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 
+from .cotizador import listar_articulos
 from .models import Categoria, Marca, Producto, Proveedor
+
+
+class ArticuloInput(forms.TextInput):
+    """Texto libre con sugerencias (``<datalist>``) de los artículos del cotizador."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.opciones = []
+
+    def render(self, name, value, attrs=None, renderer=None):
+        lista_id = f"{(attrs or {}).get('id') or name}-opciones"
+        attrs = {**(attrs or {}), "list": lista_id}
+        html = super().render(name, value, attrs, renderer)
+        opciones = "".join(
+            format_html('<option value="{}"></option>', opcion) for opcion in self.opciones
+        )
+        return mark_safe(f'{html}<datalist id="{lista_id}">{opciones}</datalist>')
 
 
 class ProductoForm(forms.ModelForm):
@@ -20,6 +40,7 @@ class ProductoForm(forms.ModelForm):
             "categoria",
             "marca",
             "proveedor",
+            "articulo",
             "imagen",
             "activo",
         ]
@@ -30,16 +51,23 @@ class ProductoForm(forms.ModelForm):
                 attrs={"placeholder": "Opcional, se puede dejar vacio"}
             ),
             "nombre": forms.TextInput(attrs={"placeholder": "Nombre del producto"}),
+            "articulo": ArticuloInput(
+                attrs={"placeholder": "Escribe para buscar (ej: Adhesivo en barra)"}
+            ),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["articulo"].widget.opciones = listar_articulos()
         self.fields["categoria"].queryset = Categoria.objects.order_by("nombre")
         self.fields["marca"].queryset = Marca.objects.order_by("nombre")
         self.fields["proveedor"].queryset = Proveedor.objects.order_by("nombre")
 
     def clean_sku(self):
         return self.cleaned_data["sku"].strip()
+
+    def clean_articulo(self):
+        return " ".join((self.cleaned_data.get("articulo") or "").split())
 
     def clean_codigo_barras(self):
         codigo = (self.cleaned_data.get("codigo_barras") or "").strip()

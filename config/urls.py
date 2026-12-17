@@ -10,6 +10,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     # Endpoint público (token Bearer) para consultar stock desde el cotizador.
     path("api/integracion/stock", inventario_api.consultar_stock),
+    # Catálogo completo (token Bearer): el cotizador lo sincroniza cada 10 minutos.
+    path("api/integracion/catalogo", inventario_api.catalogo),
     path("usuarios/", include("apps.usuarios.urls")),
     path("inventario/", include("apps.inventario.urls")),
     path("ventas/", include("apps.ventas.urls")),

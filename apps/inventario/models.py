@@ -103,6 +103,16 @@ class Producto(models.Model):
         related_name="productos",
     )
     imagen = models.ImageField(upload_to="productos/", blank=True)
+    # Tipo de producto que usa el cotizador para reconocer las listas escolares
+    # (p. ej. "Adhesivo en barra 21 g"). Opcional: si queda vacío, el cotizador
+    # lo clasifica con IA al sincronizar el catálogo.
+    articulo = models.CharField(
+        "artículo (cotizador)",
+        max_length=120,
+        blank=True,
+        default="",
+        help_text="Opcional. Si lo dejas vacío, el cotizador lo clasifica solo.",
+    )
     # Los productos se desactivan, no se borran (las ventas antiguas los referencian).
     activo = models.BooleanField(default=True)
     creado = models.DateTimeField(auto_now_add=True)
