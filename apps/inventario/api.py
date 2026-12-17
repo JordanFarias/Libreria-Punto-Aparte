@@ -118,7 +118,8 @@ def consultar_stock(request):
     """POST /api/integracion/stock — stock y estado para el cotizador externo.
 
     Espera ``{"items": [{"sku": "...", "barcode": "..."}]}`` y responde con un
-    resultado por ítem, conservando el orden recibido.
+    resultado por ítem, conservando el orden recibido. Cada producto encontrado
+    trae ``stock``, ``active`` y ``precio`` (precio de venta en pesos).
     """
     if not _token_autorizado(request):
         return JsonResponse({"detalle": DETALLE_NO_AUTORIZADO}, status=401)
@@ -157,6 +158,9 @@ def consultar_stock(request):
                 "found": True,
                 "stock": max(int(producto.stock_actual), 0),
                 "active": bool(producto.activo),
+                # Precio de venta vigente: el cotizador lo usa para que el total
+                # del ticket sea el mismo que cobra la caja.
+                "precio": max(int(producto.precio_venta), 0),
             }
         )
 

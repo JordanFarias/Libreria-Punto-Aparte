@@ -124,12 +124,14 @@ def test_busca_por_sku_y_devuelve_estado(client, autorizacion, crear_producto):
                 "found": True,
                 "stock": producto.stock_actual,
                 "active": True,
+                "precio": 10000,
             },
             {
                 "index": 1,
                 "found": True,
                 "stock": inactivo.stock_actual,
                 "active": False,
+                "precio": 10000,
             },
         ]
     }
@@ -151,6 +153,7 @@ def test_fallback_por_codigo_de_barras(client, autorizacion, crear_producto):
             "found": True,
             "stock": producto.stock_actual,
             "active": True,
+            "precio": 10000,
         }
     ]
 
